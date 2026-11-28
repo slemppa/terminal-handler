@@ -59,6 +59,7 @@ struct ScreenView: View {
                 Text("Macin ruutu").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
             }
             Spacer()
+            PendingPill()
             Menu {
                 ForEach(MacShortcut.all) { shortcut in
                     Button(shortcut.title) { stream.key(shortcut.key, modifiers: shortcut.modifiers) }

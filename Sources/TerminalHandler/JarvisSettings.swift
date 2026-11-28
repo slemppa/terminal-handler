@@ -50,6 +50,13 @@ nonisolated enum JarvisSettings {
         set { UserDefaults.standard.set(newValue, forKey: "jarvisScreenEnabled") }
     }
 
+    /// Every Claude session's held questions are shown on the phone, not
+    /// just Jarvis's. `defaults write … jarvisRemoteApprovals -bool false`
+    /// keeps the phone to Jarvis only.
+    static var remoteApprovals: Bool {
+        UserDefaults.standard.object(forKey: "jarvisRemoteApprovals") as? Bool ?? true
+    }
+
     static var remoteHosts: [String] {
         UserDefaults.standard.stringArray(forKey: "jarvisRemoteHosts") ?? []
     }

@@ -21,6 +21,8 @@ final class AppModel {
     let jarvis = JarvisController()
     /// Whether the phone is looking at the screen right now.
     let screenShare = ScreenShareMonitor()
+    /// Every held question, for the phone's "Odottaa sinua" list.
+    let phoneBoard = PendingBoard()
     /// Called when a new question is held, so the island can pop open.
     @ObservationIgnored var onQuestionArrived: (() -> Void)?
 
@@ -63,7 +65,16 @@ final class AppModel {
             t.foreground = foreground[t.tty]
             return t
         }
-        apply(terminals: terminals, focusedID: GhosttyBridge.isFrontmost ? snapshot.focusedTerminalID : nil)
+        // Away from the Mac, a question for the focused terminal is still
+        // held, so the phone can answer it.
+        let atMac = Presence.isAtMac(idleSeconds: Self.idleSeconds(), phoneWatchingScreen: screenShare.active)
+        apply(terminals: terminals, focusedID: GhosttyBridge.isFrontmost && atMac ? snapshot.focusedTerminalID : nil)
+    }
+
+    /// Seconds since the last keyboard, mouse or trackpad event.
+    private static func idleSeconds() -> TimeInterval {
+        guard let any = CGEventType(rawValue: UInt32.max) else { return 0 }
+        return CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: any)
     }
 
     private func apply(terminals: [TerminalSnapshot], focusedID: String?) {
@@ -86,6 +97,7 @@ final class AppModel {
 
     private func rebuildRows() {
         syncRemotePrompt()
+        defer { publishToPhone() }
         rows = store.terminals.map { t in
             let git = gitInfo(for: t.cwd)
             return TerminalRow(
@@ -245,6 +257,33 @@ final class AppModel {
                 syncRemotePrompt()
             }
         }
+    }
+
+    /// Mirrors the held questions to the phone. Jarvis's own question is
+    /// left out while a phone command runs: that job already shows it.
+    private func publishToPhone() {
+        guard JarvisSettings.remoteApprovals else {
+            phoneBoard.publish([])
+            return
+        }
+        let jarvisJob = jarvis.currentRemoteJob != nil
+        phoneBoard.publish(store.pending.compactMap { request in
+            let isJarvis = request.tty == SessionStore.jarvisTTY
+            if isJarvis && jarvisJob { return nil }
+            let row = isJarvis ? nil : row(forTTY: request.tty)
+            let description = request.payload["tool_input"]?["description"]?.string?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return PhonePending(id: request.id, repo: isJarvis ? "Jarvis" : row?.repo ?? "Claude", branch: row?.branch,
+                                kind: request.kind, description: description, createdAt: request.createdAt)
+        })
+    }
+
+    /// The phone answered a question from its list. The server has checked
+    /// that the answer fits; it may have been answered meanwhile.
+    func phoneAnswer(_ id: UUID, with answer: Answer) {
+        guard JarvisSettings.remoteApprovals, store.pending.contains(where: { $0.id == id }) else { return }
+        remoteChoices[id] = nil
+        self.answer(id, with: answer)
     }
 
     func summary(of request: PendingRequest) -> String {

@@ -50,6 +50,21 @@ struct RemoteClient {
         try await post("jarvis/answer", ["id": job, "prompt_id": prompt, "choice": choice])
     }
 
+    // MARK: Every Claude session's questions
+
+    /// Waits on the Mac until the list differs from `after` (or 25 s).
+    func pending(after version: Int?) async throws -> PendingList {
+        var body: [String: Any] = [:]
+        if let version { body["after"] = version }
+        let (data, _) = try await send("jarvis/pending", json: try JSONSerialization.data(withJSONObject: body), timeout: 60)
+        return try JSONDecoder().decode(PendingList.self, from: data)
+    }
+
+    /// `{"id", "choice"}` or `{"id", "answers"}`; 404 when already answered.
+    func answerPending(_ body: [String: Any]) async throws {
+        _ = try await send("jarvis/pending/answer", json: try JSONSerialization.data(withJSONObject: body), timeout: 15)
+    }
+
     // MARK: Screen
 
     /// One JPEG of the Mac's main display. Off until sharing is turned on
