@@ -1,0 +1,36 @@
+#!/bin/sh
+# th-notify: send a push notification to your phone through your own ntfy
+# server (set up with scripts/setup-notify.sh).
+#
+#   th-notify "Build finished"
+#   th-notify -t "Rascal" -p high "Overnight task done: 12 tickets"
+#   long-command; th-notify "long-command exited with $?"
+#
+# -t title, -p priority (min, low, default, high, urgent), -g tags (comma-separated emoji names).
+set -eu
+
+title="" priority="" tags=""
+while getopts "t:p:g:h" opt; do
+  case $opt in
+    t) title=$OPTARG ;;
+    p) priority=$OPTARG ;;
+    g) tags=$OPTARG ;;
+    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+message=${*:-Valmis}
+
+domain=fi.slemppa.TerminalHandler
+topic=${TH_NOTIFY_TOPIC:-$(defaults read "$domain" notifyTopic 2>/dev/null || true)}
+url=${TH_NOTIFY_URL:-$(defaults read "$domain" notifyURL 2>/dev/null || echo http://127.0.0.1:2586)}
+if [ -z "$topic" ]; then
+  echo "th-notify: no topic. Run scripts/setup-notify.sh first." >&2
+  exit 1
+fi
+
+set -- -fsS -m 10 -o /dev/null --data-binary "$message"
+[ -n "$title" ] && set -- "$@" -H "Title: $title"
+[ -n "$priority" ] && set -- "$@" -H "Priority: $priority"
+[ -n "$tags" ] && set -- "$@" -H "Tags: $tags"
+curl "$@" "$url/$topic"

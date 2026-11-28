@@ -1,0 +1,91 @@
+#!/bin/sh
+# Sets up "tell me when it's done" notifications to your phone, kept on
+# your own Mac:
+#
+#   1. an ntfy server on 127.0.0.1:2586, started at login (LaunchAgent)
+#   2. `tailscale serve` on port 8443, so only your tailnet reaches it
+#   3. a random secret topic, saved in the app's defaults
+#   4. `th-notify` in ~/.local/bin
+#
+# Message text stays on the Mac. iOS only lets apps with Apple's push key
+# wake the phone, so ntfy.sh relays a wake-up holding a message id, and the
+# ntfy app then fetches the text from your Mac over Tailscale.
+#
+# Run again any time; it keeps the existing topic.
+set -eu
+
+domain=fi.slemppa.TerminalHandler
+port=2586
+https_port=8443
+support="$HOME/Library/Application Support/TerminalHandler/ntfy"
+agent="$HOME/Library/LaunchAgents/fi.slemppa.ntfy.plist"
+here=$(cd "$(dirname "$0")" && pwd)
+
+ntfy=$(command -v ntfy || true)
+if [ -z "$ntfy" ]; then
+  echo "Installing ntfy with Homebrew…"
+  brew install ntfy
+  ntfy=$(command -v ntfy)
+fi
+
+tailscale=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
+host=$("$tailscale" status --json | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
+base_url="https://$host:$https_port"
+
+topic=$(defaults read "$domain" notifyTopic 2>/dev/null || true)
+if [ -z "$topic" ]; then
+  topic="th-$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 24)"
+  defaults write "$domain" notifyTopic "$topic"
+fi
+
+mkdir -p "$support"
+cat >"$support/server.yml" <<EOF
+base-url: "$base_url"
+listen-http: "127.0.0.1:$port"
+behind-proxy: true
+upstream-base-url: "https://ntfy.sh"
+cache-file: "$support/cache.db"
+cache-duration: "24h"
+EOF
+
+mkdir -p "$(dirname "$agent")"
+cat >"$agent" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>fi.slemppa.ntfy</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$ntfy</string><string>serve</string>
+    <string>--config</string><string>$support/server.yml</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>$support/ntfy.log</string>
+  <key>StandardOutPath</key><string>$support/ntfy.log</string>
+</dict>
+</plist>
+EOF
+launchctl bootout "gui/$(id -u)/fi.slemppa.ntfy" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$agent"
+
+"$tailscale" serve --bg --https="$https_port" "http://127.0.0.1:$port" >/dev/null
+
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$here/th-notify" "$HOME/.local/bin/th-notify"
+
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  curl -fsS -m 2 "http://127.0.0.1:$port/v1/health" >/dev/null 2>&1 && break
+  sleep 0.5
+done
+
+cat <<EOF
+
+Done. On the iPhone:
+  1. Install "ntfy" from the App Store and allow notifications.
+  2. Tap + → "Use another server" → $base_url
+  3. Topic: $topic
+
+Then try:  th-notify "Hello from the Mac"
+EOF

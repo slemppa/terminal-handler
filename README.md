@@ -64,6 +64,21 @@ Remove the hooks from the same menu.
 
 No iPhone app? A Siri Shortcut works too. Full setup, the Shortcut and the HTTP API: [`docs/jarvis-puhelin.md`](docs/jarvis-puhelin.md) (Finnish).
 
+### "Tell me when it's done" notifications
+
+For long jobs (a build, an overnight Claude task), `th-notify` pushes a notification to your phone:
+
+```sh
+scripts/setup-notify.sh                      # once: ntfy server, Tailscale port, secret topic, ~/.local/bin/th-notify
+th-notify "Build finished"
+th-notify -t "Overnight task" -p high "Done: 12 tickets"
+npm run build; th-notify "Build exited with $?"
+```
+
+Then install the [ntfy](https://ntfy.sh) app on the iPhone and subscribe to the server and topic the script prints. The ntfy server runs on your Mac (`127.0.0.1:2586`, reachable only over your tailnet), so message text never leaves it: iOS only lets apps with Apple's push key wake a phone, so ntfy.sh relays a wake-up carrying a message id, and the app fetches the text from your Mac. This works with a free Apple developer account.
+
+To have Claude do it, add a line like this to `~/.claude/CLAUDE.md`: *When I ask to be notified when something is done, run `th-notify "<one-line result>"` as the last step.*
+
 ### What is safe to expect
 
 - Jarvis listens on `127.0.0.1:8765` only. `tailscale serve` forwards your tailnet to it; nothing else can reach it.
