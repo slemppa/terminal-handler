@@ -2,7 +2,7 @@
 # Sets up "tell me when it's done" notifications to your phone, kept on
 # your own Mac:
 #
-#   1. an ntfy server on 127.0.0.1:2586, started at login (LaunchAgent)
+#   1. an ntfy server on 127.0.0.1:2586, built from source (needs Go), started at login
 #   2. `tailscale serve` on port 8443, so only your tailnet reaches it
 #   3. a random secret topic, saved in the app's defaults
 #   4. `th-notify` in ~/.local/bin
@@ -21,11 +21,20 @@ support="$HOME/Library/Application Support/TerminalHandler/ntfy"
 agent="$HOME/Library/LaunchAgents/fi.slemppa.ntfy.plist"
 here=$(cd "$(dirname "$0")" && pwd)
 
-ntfy=$(command -v ntfy || true)
-if [ -z "$ntfy" ]; then
-  echo "Installing ntfy with Homebrew…"
-  brew install ntfy
-  ntfy=$(command -v ntfy)
+# Homebrew's ntfy on macOS is client only (built with `noserver`), so the
+# server is built from the tagged source with ntfy's own macOS target.
+ntfy_version=v2.38.3
+ntfy="$support/ntfy"
+if ! "$ntfy" serve --help >/dev/null 2>&1; then
+  command -v go >/dev/null || { echo "Installing Go with Homebrew…"; brew install go; }
+  echo "Building the ntfy $ntfy_version server…"
+  src="$support/src"
+  rm -rf "$src"
+  mkdir -p "$support"
+  git clone -q --depth 1 --branch "$ntfy_version" https://github.com/binwiederhier/ntfy.git "$src"
+  (cd "$src" && make -s cli-darwin-server)
+  install -m 755 "$src/dist/ntfy_darwin_server/ntfy" "$ntfy"
+  rm -rf "$src"
 fi
 
 tailscale=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
