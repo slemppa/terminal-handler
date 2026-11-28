@@ -29,6 +29,7 @@ enum RemoteError: LocalizedError {
         switch self {
         case .notConfigured: "Aseta ensin osoite ja API-avain."
         case .http(401, _): "API-avain ei kelpaa."
+        case .http(409, let message): message
         case .http(let code, let message): "Mac vastasi virheellä \(code): \(message)"
         }
     }

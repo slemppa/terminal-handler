@@ -32,7 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onRemoteCommand: { text, job in jarvis.submit(text, job: job) },
             onRemoteAnswer: { promptID, choice in model.remoteAnswer(promptID: promptID, choice: choice) },
             board: model.phoneBoard,
-            onPendingAnswer: { id, answer in model.phoneAnswer(id, with: answer) })
+            onPendingAnswer: { id, answer in model.phoneAnswer(id, with: answer) },
+            onPendingStale: { id in model.expireMovedRepos(force: [id]) })
         JarvisSettings.listening = jarvisServer.start()
         self.jarvisServer = jarvisServer
 

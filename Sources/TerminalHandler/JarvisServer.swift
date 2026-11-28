@@ -26,13 +26,15 @@ nonisolated final class JarvisServer: Sendable {
     private let onRemoteAnswer: @Sendable @MainActor (String, String) -> Void
     private let board: PendingBoard
     private let onPendingAnswer: @Sendable @MainActor (UUID, Answer) -> Void
+    private let onPendingStale: @Sendable @MainActor (UUID) -> Void
     private let requestLog: RequestLog
 
     /// `onRemoteCommand(text, jobID)` queues a phone command;
     /// `onRemoteAnswer(promptID, choice)` answers what Jarvis asked.
     /// `onScreenFrame` runs on every frame the phone fetches.
     /// `board` lists every question the island holds, and
-    /// `onPendingAnswer(id, answer)` answers one of them from the phone.
+    /// `onPendingAnswer(id, answer)` answers one of them from the phone, and
+    /// `onPendingStale(id)` hands one back to Claude when its repo moved.
     init(port: UInt16,
          apiKey: @escaping @Sendable () -> String?,
          remoteKey: @escaping @Sendable () -> String?,
@@ -44,7 +46,8 @@ nonisolated final class JarvisServer: Sendable {
          onRemoteCommand: @escaping @Sendable @MainActor (String, String) -> Void,
          onRemoteAnswer: @escaping @Sendable @MainActor (String, String) -> Void,
          board: PendingBoard,
-         onPendingAnswer: @escaping @Sendable @MainActor (UUID, Answer) -> Void) {
+         onPendingAnswer: @escaping @Sendable @MainActor (UUID, Answer) -> Void,
+         onPendingStale: @escaping @Sendable @MainActor (UUID) -> Void) {
         self.port = port
         self.apiKey = apiKey
         self.remoteKey = remoteKey
@@ -57,6 +60,7 @@ nonisolated final class JarvisServer: Sendable {
         self.onRemoteAnswer = onRemoteAnswer
         self.board = board
         self.onPendingAnswer = onPendingAnswer
+        self.onPendingStale = onPendingStale
         requestLog = RequestLog(url: HookPaths.supportDirectory.appending(path: "jarvis-requests.log"))
     }
 
@@ -234,8 +238,19 @@ nonisolated final class JarvisServer: Sendable {
             return
         }
         guard let item = board.item(body.id) else {
-            requestLog.write("\(request.method) \(request.path)  [pending answer: gone]\n")
-            send(fd, HTTPResponse.error(status: 404, message: PendingAPI.gone))
+            let stale = board.isStale(body.id)
+            requestLog.write("\(request.method) \(request.path)  [pending answer: \(stale ? "repo moved" : "gone")]\n")
+            send(fd, stale ? HTTPResponse.error(status: 409, message: PendingAPI.repoMoved)
+                           : HTTPResponse.error(status: 404, message: PendingAPI.gone))
+            return
+        }
+        // The card showed one branch and commit; the answer holds only for them.
+        if let cwd = item.context.cwd, item.isStale(now: RepoState.read(cwd: cwd)) {
+            requestLog.write("\(request.method) \(request.path)  [pending answer: repo moved]\n")
+            board.markStale([body.id])
+            let onPendingStale = onPendingStale
+            Task { @MainActor in onPendingStale(body.id) }
+            send(fd, HTTPResponse.error(status: 409, message: PendingAPI.repoMoved))
             return
         }
         guard let answer = PendingAPI.resolve(body.reply, for: item.kind) else {

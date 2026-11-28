@@ -125,6 +125,12 @@ public struct SessionStore: Sendable {
         removePending { $0.tty == tty }
     }
 
+    /// Releases one request back to Claude's own prompt. Like `releaseAll`,
+    /// the session stays "waiting": the prompt now shows in the terminal.
+    public mutating func release(_ ids: Set<UUID>) -> [UUID] {
+        removePending { ids.contains($0.id) }
+    }
+
     // MARK: Derived
 
     public func session(for terminal: TerminalSnapshot) -> ClaudeSession? {

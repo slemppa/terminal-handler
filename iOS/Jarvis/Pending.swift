@@ -32,10 +32,29 @@ struct PendingItem: Decodable, Identifiable, Equatable {
     var description: String?
     var questions: [Question]?
     var ageSeconds: Int
+    var cwd: String?
+    var diff: [DiffLine]?
+    var diffTruncated: Bool?
+    var hosts: [String]?
+    var commit: String?
+
+    struct DiffLine: Decodable, Equatable, Hashable {
+        var op: String
+        var text: String
+    }
 
     enum CodingKeys: String, CodingKey {
-        case id, repo, branch, kind, tool, detail, description, questions
+        case id, repo, branch, kind, tool, detail, description, questions, cwd, diff, hosts, commit
         case ageSeconds = "age_seconds"
+        case diffTruncated = "diff_truncated"
+    }
+
+    /// The folder with the home directory shortened, e.g. ~/Code/ihmi.
+    var shortCwd: String? {
+        guard let cwd else { return nil }
+        let parts = cwd.split(separator: "/")
+        if parts.count >= 2, parts[0] == "Users" { return "~/" + parts.dropFirst(2).joined(separator: "/") }
+        return cwd
     }
 
     var isPermission: Bool { kind == "permission" }
@@ -54,7 +73,9 @@ struct PendingList: Decodable {
 @Observable
 final class PendingWatcher {
     private(set) var items: [PendingItem] = []
-    private(set) var error: String?
+    /// Why the last answer did not go through (e.g. the repo moved).
+    /// Connection trouble while polling is not shown: the loop retries.
+    var notice: String?
     /// Ids answered on the phone, hidden until the Mac drops them.
     private(set) var answering: Set<String> = []
 
@@ -85,7 +106,7 @@ final class PendingWatcher {
     private func send(_ item: PendingItem, body: [String: Any]) {
         guard let client = Settings.client else { return }
         answering.insert(item.id)
-        error = nil
+        notice = nil
         Task {
             do {
                 try await client.answerPending(body)
@@ -93,7 +114,7 @@ final class PendingWatcher {
                 // Already answered on the Mac or in the terminal.
             } catch {
                 answering.remove(item.id)
-                self.error = error.localizedDescription
+                notice = error.localizedDescription
             }
         }
     }
@@ -109,13 +130,11 @@ final class PendingWatcher {
                 version = list.version
                 items = list.pending
                 answering.formIntersection(Set(list.pending.map(\.id)))
-                error = nil
             } catch is CancellationError {
                 return
             } catch {
                 if Task.isCancelled { return }
                 // An old Mac without this route, or no connection: try again later.
-                self.error = (error as? URLError).map { _ in "Mac ei vastaa." } ?? error.localizedDescription
                 version = nil
                 try? await Task.sleep(for: .seconds(5))
             }
@@ -131,6 +150,19 @@ struct PendingSection: View {
 
     var body: some View {
         let items = watcher.visible
+        if let notice = watcher.notice {
+            Button { watcher.notice = nil } label: {
+                Label(notice, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.yellow)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.yellow.opacity(0.12)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Napauta piilottaaksesi")
+        }
         if !items.isEmpty {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -159,8 +191,18 @@ struct PendingCard: View {
                 if let branch = item.branch {
                     Text(branch).font(.system(size: 13, design: .monospaced)).foregroundStyle(.secondary)
                 }
+                if let commit = item.commit {
+                    Text(commit).font(.system(size: 12, design: .monospaced)).foregroundStyle(.tertiary)
+                }
                 Spacer()
                 Text(Self.age(item.ageSeconds)).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            if let cwd = item.shortCwd {
+                Label(cwd, systemImage: "folder")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
             }
             if item.isPermission { permission } else { questions }
         }
@@ -179,6 +221,12 @@ struct PendingCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.4)))
+        if let diff = item.diff, !diff.isEmpty { DiffView(lines: diff, truncated: item.diffTruncated ?? false) }
+        if let hosts = item.hosts, !hosts.isEmpty {
+            Label("Yhdistää: " + hosts.joined(separator: ", "), systemImage: "network")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.yellow)
+        }
         HStack(spacing: 10) {
             choiceButton("Kiellä", tint: .red) { watcher.answer(item, choice: "Kiellä") }
             choiceButton("Salli", tint: .green) { watcher.answer(item, choice: "Salli") }
@@ -257,6 +305,33 @@ struct PendingCard: View {
 
     private static func age(_ seconds: Int) -> String {
         seconds < 60 ? "juuri nyt" : seconds < 3600 ? "\(seconds / 60) min sitten" : "\(seconds / 3600) h sitten"
+    }
+}
+
+/// The change an Edit or Write would make: removed lines red, added green.
+struct DiffView: View {
+    let lines: [PendingItem.DiffLine]
+    let truncated: Bool
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 1) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text("\(line.op) \(line.text)")
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(line.op == "+" ? Color.green : line.op == "-" ? Color.red : Color.secondary)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 0, alignment: .leading)
+                        .background(line.op == "+" ? Color.green.opacity(0.12) : line.op == "-" ? Color.red.opacity(0.12) : .clear)
+                }
+                if truncated {
+                    Text("… lisää rivejä Macilla").font(.system(size: 12)).foregroundStyle(.secondary).padding(.horizontal, 6)
+                }
+            }
+            .padding(.vertical, 6)
+        }
+        .frame(maxHeight: 260)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.4)))
     }
 }
 

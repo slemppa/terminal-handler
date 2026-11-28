@@ -136,3 +136,126 @@ private let twoQuestions = RequestKind.question([
         #expect(!Presence.isAtMac(idleSeconds: Presence.awayAfter, phoneWatchingScreen: false))
     }
 }
+
+@Suite struct ApprovalContextTests {
+    @Test func editShowsOnlyTheChangeWithContext() {
+        let old = "a\nb\nc\nd\ne\nf\n"
+        let new = "a\nb\nc\nD\ne\nf\n"
+        let lines = ApprovalContext.make(tool: "Edit", input: .object(["old_string": .string(old), "new_string": .string(new)]), cwd: "/r").diff
+        #expect(lines == [.init(.context, "b"), .init(.context, "c"), .init(.removed, "d"), .init(.added, "D"),
+                          .init(.context, "e"), .init(.context, "f")])
+    }
+
+    @Test func insertionHasNoRemovedLines() {
+        let lines = ApprovalContext.compactDiff(old: "x", new: "x\ny")
+        #expect(lines == [.init(.context, "x"), .init(.added, "y")])
+    }
+
+    @Test func writeShowsTheFileCapped() {
+        let content = (1...60).map { "rivi \($0)" }.joined(separator: "\n")
+        let ctx = ApprovalContext.make(tool: "Write", input: .object(["content": .string(content)]), cwd: nil)
+        #expect(ctx.diff.count == ApprovalContext.maxLines)
+        #expect(ctx.diffTruncated)
+        #expect(ctx.diff.first == .init(.added, "rivi 1"))
+    }
+
+    @Test func multiEditSeparatesEdits() {
+        let edits: JSONValue = .array([
+            .object(["old_string": .string("a"), "new_string": .string("b")]),
+            .object(["old_string": .string("c"), "new_string": .string("d")]),
+        ])
+        let lines = ApprovalContext.make(tool: "MultiEdit", input: .object(["edits": edits]), cwd: nil).diff
+        #expect(lines.map(\.op.rawValue).joined() == "-+ -+")
+    }
+
+    @Test func hosts() {
+        func bash(_ c: String) -> [String] { ApprovalContext.make(tool: "Bash", input: .object(["command": .string(c)]), cwd: nil).hosts }
+        #expect(bash("curl -s https://api.example.com/v1/x | jq .") == ["api.example.com"])
+        #expect(bash("git push git@github.com:me/repo.git && curl http://user:pw@Example.org:8080/") == ["example.org", "github.com"])
+        #expect(bash("ssh deploy@server.local 'ls'") == ["server.local"])
+        #expect(bash("npm test") == [])
+        let fetch = ApprovalContext.make(tool: "WebFetch", input: .object(["url": .string("https://docs.swift.org/x")]), cwd: nil)
+        #expect(fetch.hosts == ["docs.swift.org"])
+    }
+
+    @Test func bodyCarriesContext() throws {
+        let ctx = ApprovalContext(cwd: "/Users/me/ihmi", diff: [.init(.removed, "a"), .init(.added, "b")], diffTruncated: false, hosts: ["x.com"])
+        let item = PhonePending(id: UUID(), repo: "ihmi", kind: bash, context: ctx,
+                                repoState: RepoState(branch: "main", commit: "0123456789abcdef"), createdAt: .now)
+        let json = try #require(JSONValue.parse(PendingAPI.body(.init(items: [item], version: 1))))
+        let first = try #require(json["pending"]?.array?.first)
+        #expect(first["cwd"]?.string == "/Users/me/ihmi")
+        #expect(first["diff"]?.array?[1]["op"]?.string == "+")
+        #expect(first["diff_truncated"] == .bool(false))
+        #expect(first["hosts"] == .array([.string("x.com")]))
+        #expect(first["commit"]?.string == "0123456")
+    }
+}
+
+@Suite struct RepoStateTests {
+    private func repo() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "repostate-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir.appending(path: ".git/refs/heads"), withIntermediateDirectories: true)
+        try "ref: refs/heads/main\n".write(to: dir.appending(path: ".git/HEAD"), atomically: true, encoding: .utf8)
+        try "aaaa1111\n".write(to: dir.appending(path: ".git/refs/heads/main"), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: dir.appending(path: "src"), withIntermediateDirectories: true)
+        return dir
+    }
+
+    @Test func readsBranchAndCommit() throws {
+        let dir = try repo()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(RepoState.read(cwd: dir.appending(path: "src").path) == RepoState(branch: "main", commit: "aaaa1111"))
+        #expect(RepoState.read(cwd: "/") == nil)
+    }
+
+    @Test func packedRefs() throws {
+        let dir = try repo()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try "ref: refs/heads/feature\n".write(to: dir.appending(path: ".git/HEAD"), atomically: true, encoding: .utf8)
+        try "# pack-refs with: peeled\nbbbb2222 refs/heads/feature\n".write(to: dir.appending(path: ".git/packed-refs"), atomically: true, encoding: .utf8)
+        #expect(RepoState.read(cwd: dir.path) == RepoState(branch: "feature", commit: "bbbb2222"))
+    }
+
+    /// The suggested test: leave a question open, switch branches, and the
+    /// old answer no longer counts.
+    @Test func switchingBranchMakesTheQuestionStale() throws {
+        let dir = try repo()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let item = PhonePending(id: UUID(), repo: "r", kind: bash, context: ApprovalContext(cwd: dir.path),
+                                repoState: RepoState.read(cwd: dir.path), createdAt: .now)
+        #expect(!item.isStale(now: RepoState.read(cwd: dir.path)))
+        try "cccc3333\n".write(to: dir.appending(path: ".git/refs/heads/other"), atomically: true, encoding: .utf8)
+        try "ref: refs/heads/other\n".write(to: dir.appending(path: ".git/HEAD"), atomically: true, encoding: .utf8)
+        #expect(item.isStale(now: RepoState.read(cwd: dir.path)))
+        // A new commit on the same branch counts too.
+        try "ref: refs/heads/main\n".write(to: dir.appending(path: ".git/HEAD"), atomically: true, encoding: .utf8)
+        #expect(!item.isStale(now: RepoState.read(cwd: dir.path)))
+        try "dddd4444\n".write(to: dir.appending(path: ".git/refs/heads/main"), atomically: true, encoding: .utf8)
+        #expect(item.isStale(now: RepoState.read(cwd: dir.path)))
+        // Outside a repo nothing is bound.
+        #expect(!PhonePending(id: UUID(), repo: "r", kind: bash, createdAt: .now).isStale(now: nil))
+    }
+
+    @Test func boardRemembersStaleIDs() {
+        let board = PendingBoard()
+        let id = UUID()
+        #expect(!board.isStale(id))
+        board.markStale([id])
+        #expect(board.isStale(id))
+    }
+
+    @Test func storeReleasesOneRequest() {
+        var store = SessionStore()
+        _ = store.updateTerminals([TerminalSnapshot(id: "t1", tty: "ttys009")]) { _ in true }
+        let env = HookEnvelope(tty: "ttys009", claudePID: nil, payload: .object([
+            "hook_event_name": .string("PermissionRequest"), "session_id": .string("s"),
+            "tool_name": .string("Bash"), "tool_input": .object(["command": .string("ls")]),
+        ]))
+        guard case .hold(let req) = store.apply(env).disposition else { Issue.record("expected hold"); return }
+        #expect(store.release([UUID()]).isEmpty)
+        #expect(store.release([req.id]) == [req.id])
+        #expect(store.pending.isEmpty)
+        #expect(store.sessions["ttys009"]?.status.isWaiting == true)
+    }
+}

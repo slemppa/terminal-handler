@@ -11,15 +11,30 @@ public struct PhonePending: Sendable, Equatable {
     public var kind: RequestKind
     /// Claude's own one-line description of a command, when it gave one.
     public var description: String?
+    /// Folder, diff and hosts shown with a permission.
+    public var context: ApprovalContext
+    /// Where the repo stood when the question arrived. An answer counts
+    /// only while it still stands there.
+    public var repoState: RepoState?
     public var createdAt: Date
 
-    public init(id: UUID, repo: String, branch: String? = nil, kind: RequestKind, description: String? = nil, createdAt: Date) {
+    public init(id: UUID, repo: String, branch: String? = nil, kind: RequestKind, description: String? = nil,
+                context: ApprovalContext = ApprovalContext(), repoState: RepoState? = nil, createdAt: Date) {
         self.id = id
         self.repo = repo
         self.branch = branch
         self.kind = kind
         self.description = description
+        self.context = context
+        self.repoState = repoState
         self.createdAt = createdAt
+    }
+
+    /// The repo has moved (another branch or commit) since the question
+    /// arrived, so what the card showed no longer holds.
+    public func isStale(now current: RepoState?) -> Bool {
+        guard let repoState else { return false }
+        return current != repoState
     }
 }
 
@@ -33,6 +48,9 @@ public final class PendingBoard: Sendable {
     }
 
     private let state = Mutex(Snapshot(items: [], version: 0))
+    /// Questions dropped because their repo moved, so a late tap on the
+    /// phone hears why. The newest few are kept.
+    private let stale = Mutex<[UUID]>([])
 
     public init() {}
 
@@ -50,6 +68,15 @@ public final class PendingBoard: Sendable {
     public func item(_ id: UUID) -> PhonePending? {
         state.withLock { state in state.items.first { $0.id == id } }
     }
+
+    public func markStale(_ ids: [UUID]) {
+        stale.withLock { list in
+            list.append(contentsOf: ids)
+            if list.count > 50 { list.removeFirst(list.count - 50) }
+        }
+    }
+
+    public func isStale(_ id: UUID) -> Bool { stale.withLock { $0.contains(id) } }
 
     /// Blocks until the list differs from `version`, or until `timeout`.
     /// Without `version` it returns at once.
@@ -145,6 +172,13 @@ public enum PendingAPI {
         ]
         if let branch = p.branch { fields["branch"] = .string(branch) }
         if let description = p.description, !description.isEmpty { fields["description"] = .string(description) }
+        if let cwd = p.context.cwd, !cwd.isEmpty { fields["cwd"] = .string(cwd) }
+        if !p.context.diff.isEmpty {
+            fields["diff"] = .array(p.context.diff.map { .object(["op": .string($0.op.rawValue), "text": .string($0.text)]) })
+            fields["diff_truncated"] = .bool(p.context.diffTruncated)
+        }
+        if !p.context.hosts.isEmpty { fields["hosts"] = .array(p.context.hosts.map { .string($0) }) }
+        if let commit = p.repoState?.commit { fields["commit"] = .string(String(commit.prefix(7))) }
         switch p.kind {
         case .permission(let tool, let detail):
             fields["kind"] = .string("permission")
@@ -168,6 +202,7 @@ public enum PendingAPI {
     }
 
     public static let gone = "Kysymykseen on jo vastattu."
+    public static let repoMoved = "Repo muuttui kysymyksen jälkeen, joten vastausta ei käytetty. Kysymys palautettiin terminaaliin."
     public static let mismatch = "Vastaus ei sovi kysymykseen."
 }
 
