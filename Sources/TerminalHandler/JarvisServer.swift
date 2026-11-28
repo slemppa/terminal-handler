@@ -24,11 +24,17 @@ nonisolated final class JarvisServer: Sendable {
     private let jobs: RemoteJobs
     private let onRemoteCommand: @Sendable @MainActor (String, String) -> Void
     private let onRemoteAnswer: @Sendable @MainActor (String, String) -> Void
+    private let board: PendingBoard
+    private let onPendingAnswer: @Sendable @MainActor (UUID, Answer) -> Void
+    private let onPendingStale: @Sendable @MainActor (UUID) -> Void
     private let requestLog: RequestLog
 
     /// `onRemoteCommand(text, jobID)` queues a phone command;
     /// `onRemoteAnswer(promptID, choice)` answers what Jarvis asked.
     /// `onScreenFrame` runs on every frame the phone fetches.
+    /// `board` lists every question the island holds, and
+    /// `onPendingAnswer(id, answer)` answers one of them from the phone, and
+    /// `onPendingStale(id)` hands one back to Claude when its repo moved.
     init(port: UInt16,
          apiKey: @escaping @Sendable () -> String?,
          remoteKey: @escaping @Sendable () -> String?,
@@ -38,7 +44,10 @@ nonisolated final class JarvisServer: Sendable {
          jobs: RemoteJobs,
          onTranscript: @escaping @Sendable @MainActor (String) -> Void,
          onRemoteCommand: @escaping @Sendable @MainActor (String, String) -> Void,
-         onRemoteAnswer: @escaping @Sendable @MainActor (String, String) -> Void) {
+         onRemoteAnswer: @escaping @Sendable @MainActor (String, String) -> Void,
+         board: PendingBoard,
+         onPendingAnswer: @escaping @Sendable @MainActor (UUID, Answer) -> Void,
+         onPendingStale: @escaping @Sendable @MainActor (UUID) -> Void) {
         self.port = port
         self.apiKey = apiKey
         self.remoteKey = remoteKey
@@ -49,6 +58,9 @@ nonisolated final class JarvisServer: Sendable {
         self.onTranscript = onTranscript
         self.onRemoteCommand = onRemoteCommand
         self.onRemoteAnswer = onRemoteAnswer
+        self.board = board
+        self.onPendingAnswer = onPendingAnswer
+        self.onPendingStale = onPendingStale
         requestLog = RequestLog(url: HookPaths.supportDirectory.appending(path: "jarvis-requests.log"))
     }
 
@@ -130,6 +142,11 @@ nonisolated final class JarvisServer: Sendable {
         switch route {
         case .remoteCommand, .remoteStatus, .remoteAnswer:
             respondRemote(to: request, route: route, fd: fd)
+        case .pendingList:
+            let snapshot = board.wait(after: PendingAPI.after(request.body), timeout: RemoteAPI.waitSeconds)
+            send(fd, HTTPResponse.full(status: 200, body: PendingAPI.body(snapshot)))
+        case .pendingAnswer:
+            respondPendingAnswer(to: request, fd: fd)
         case .screenFrame:
             respondFrame(to: request, fd: fd)
         case .screenInput:
@@ -211,6 +228,39 @@ nonisolated final class JarvisServer: Sendable {
         default:
             send(fd, HTTPResponse.error(status: 404, message: "Not found"))
         }
+    }
+
+    /// Checked against the published list here, so the phone hears at once
+    /// whether the answer fits; the main actor then answers Claude.
+    private func respondPendingAnswer(to request: HTTPRequest, fd: Int32) {
+        guard let body = PendingAPI.answerBody(request.body) else {
+            send(fd, HTTPResponse.error(status: 400, message: "Expected {\"id\", \"choice\"} or {\"id\", \"answers\"}"))
+            return
+        }
+        guard let item = board.item(body.id) else {
+            let stale = board.isStale(body.id)
+            requestLog.write("\(request.method) \(request.path)  [pending answer: \(stale ? "repo moved" : "gone")]\n")
+            send(fd, stale ? HTTPResponse.error(status: 409, message: PendingAPI.repoMoved)
+                           : HTTPResponse.error(status: 404, message: PendingAPI.gone))
+            return
+        }
+        // The card showed one branch and commit; the answer holds only for them.
+        if let cwd = item.context.cwd, item.isStale(now: RepoState.read(cwd: cwd)) {
+            requestLog.write("\(request.method) \(request.path)  [pending answer: repo moved]\n")
+            board.markStale([body.id])
+            let onPendingStale = onPendingStale
+            Task { @MainActor in onPendingStale(body.id) }
+            send(fd, HTTPResponse.error(status: 409, message: PendingAPI.repoMoved))
+            return
+        }
+        guard let answer = PendingAPI.resolve(body.reply, for: item.kind) else {
+            send(fd, HTTPResponse.error(status: 400, message: PendingAPI.mismatch))
+            return
+        }
+        requestLog.write("\(request.method) \(request.path)  [pending answer: \(item.repo) \(answer == .allow ? "allow" : answer == .deny ? "deny" : "choices")]\n")
+        let onPendingAnswer = onPendingAnswer
+        Task { @MainActor in onPendingAnswer(body.id, answer) }
+        send(fd, HTTPResponse.full(status: 200, body: JSONValue.object(["ok": .bool(true)]).encoded()))
     }
 
     /// Frames are not logged: the phone asks for several a second.

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var session: Session
+    @Environment(PendingWatcher.self) private var pending
     @State private var showSettings = false
     @State private var draft = ""
     @FocusState private var typing: Bool
@@ -9,6 +10,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
+                if !typing { PendingSection() }
                 Spacer(minLength: 8)
                 statusText
                 transcript
@@ -43,7 +45,7 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .fullScreenCover(isPresented: $session.showScreen) { ScreenView() }
+            .fullScreenCover(isPresented: $session.showScreen) { ScreenView().environment(pending) }
             .onAppear { if Settings.client == nil { showSettings = true } }
         }
     }

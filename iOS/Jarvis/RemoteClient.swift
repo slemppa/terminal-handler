@@ -29,6 +29,7 @@ enum RemoteError: LocalizedError {
         switch self {
         case .notConfigured: "Aseta ensin osoite ja API-avain."
         case .http(401, _): "API-avain ei kelpaa."
+        case .http(409, let message): message
         case .http(let code, let message): "Mac vastasi virheellä \(code): \(message)"
         }
     }
@@ -48,6 +49,21 @@ struct RemoteClient {
 
     func answer(job: String, prompt: String, choice: String) async throws -> JobReply {
         try await post("jarvis/answer", ["id": job, "prompt_id": prompt, "choice": choice])
+    }
+
+    // MARK: Every Claude session's questions
+
+    /// Waits on the Mac until the list differs from `after` (or 25 s).
+    func pending(after version: Int?) async throws -> PendingList {
+        var body: [String: Any] = [:]
+        if let version { body["after"] = version }
+        let (data, _) = try await send("jarvis/pending", json: try JSONSerialization.data(withJSONObject: body), timeout: 60)
+        return try JSONDecoder().decode(PendingList.self, from: data)
+    }
+
+    /// `{"id", "choice"}` or `{"id", "answers"}`; 404 when already answered.
+    func answerPending(_ body: [String: Any]) async throws {
+        _ = try await send("jarvis/pending/answer", json: try JSONSerialization.data(withJSONObject: body), timeout: 15)
     }
 
     // MARK: Screen

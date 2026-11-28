@@ -5,14 +5,22 @@ import SwiftUI
 struct JarvisApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var session = Session()
+    @State private var pending = PendingWatcher()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView(session: session)
+                .environment(pending)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { startIfAsked() }
+                    if phase == .active {
+                        pending.start()
+                        startIfAsked()
+                    } else {
+                        pending.stop()
+                    }
                 }
+                .onAppear { pending.start() }
                 .onReceive(NotificationCenter.default.publisher(for: .jarvisListen)) { _ in startIfAsked() }
                 .onReceive(NotificationCenter.default.publisher(for: .jarvisScreen)) { _ in session.showScreen = true }
         }

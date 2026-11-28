@@ -68,6 +68,23 @@ Jokainen pyyntö odottaa korkeintaan 25 s. 40 kierrosta riittää siis noin 16 m
 
 Nimeä pikakomento "Jarvis". Sen jälkeen "Hei Siri, Jarvis" käynnistää sen. Kun pikakomento ajetaan Sirin kautta, Siri lukee myös Salli/Kiellä-vaihtoehdot ja voit vastata äänellä.
 
+## Kaikkien sessioiden kysymykset puhelimessa
+
+Jarvis-sovelluksen yläreunassa on lista **Odottaa sinua**. Siinä näkyy jokainen kysymys, jota saareke pitää auki: Jarviksen omat ja kaikkien Ghosttyn Claude-sessioiden lupakysymykset ja monivalinnat. Vastaa suoraan kortista (**Salli**, **Kiellä** tai vaihtoehto), tai saarekkeessa, kumpi tahansa ensin. Ruutunäkymässä odottavat kysymykset näkyvät oranssina merkkinä yläpalkissa.
+
+Kortissa näkyvät:
+- repo, branch ja commit
+- kansio, jossa komento ajetaan
+- koko komento ja Clauden oma kuvaus siitä
+- Edit- ja Write-luvissa muutos itse (poistuvat rivit punaisella, uudet vihreällä)
+- palvelimet, joihin komento yhdistää (esim. `curl`-osoite tai `git push`)
+
+**Vastaus pätee vain siihen, mitä näit.** Kun kysymys tulee, Mac tallentaa repon branchin ja commitin. Jos ne muuttuvat ennen vastausta (vaihdat branchia tai joku committaa), kysymys palautetaan terminaalin omaan kehotteeseen, eikä puhelimen vastausta käytetä. Puhelin kertoo syyn.
+
+Kun olet koneella, kysymys terminaalista, jota katsot, menee suoraan sille terminaalille kuten ennenkin. Kahden minuutin jälkeen ilman näppäimistöä tai hiirtä, tai kun puhelin katsoo ruutua, kysymys jää saarekkeeseen ja puhelimeen.
+
+Lista päivittyy, kun sovellus on auki. Sovelluksen ollessa taustalla ilmoituksia ei tule.
+
 ## Macin ruutu puhelimessa
 
 Jarvis-sovelluksessa voit katsoa ja ohjata Macin näyttöä: napauta yläkulman näyttökuvaketta, sano "näytä ruutu" tai käske Siriä: "Jarvis, näytä ruutu". Erillistä VNC-sovellusta ei tarvita, eikä Macin Näytön jakamista tarvitse laittaa päälle. Yhteys kulkee samaa Tailscale-osoitetta pitkin ja samalla API-avaimella kuin komennot.
@@ -107,6 +124,8 @@ Kaikki kutsut ovat POST-pyyntöjä, JSON-runkoisia ja vaativat `Authorization: B
 | `/jarvis/command` | `{"text": "…"}` |
 | `/jarvis/status` | `{"id": "job-…"}` |
 | `/jarvis/answer` | `{"id": "job-…", "prompt_id": "…", "choice": "Salli"}` |
+| `/jarvis/pending` | `{"after": 3}` (valinnainen). Odottaa enintään 25 s, että lista muuttuu versiosta 3, ja palauttaa `{"version": 4, "pending": [...]}`. Ilman `after`-kenttää vastaa heti. |
+| `/jarvis/pending/answer` | `{"id": "<uuid>", "choice": "Salli"}` tai `{"id": "<uuid>", "answers": {"<kysymys>": "<vaihtoehto>"}}` (monivalinnassa useampi vaihtoehto pilkulla eroteltuna). 404, jos kysymykseen on jo vastattu; 409, jos repo muuttui kysymyksen jälkeen; 400, jos vastaus ei sovi kysymykseen. |
 | `/jarvis/screen/frame` | `{"max_side": 1600, "quality": 0.5}`. Vastaus on JPEG, ja otsakkeet `X-Screen-Width` ja `X-Screen-Height` kertovat näytön koon pisteinä. |
 | `/jarvis/screen/input` | Yksi näistä: `{"tap": [x, y], "clicks": 1, "button": "left"}`, `{"move": [x, y]}`, `{"drag": {"from": [x, y], "to": [x, y]}}`, `{"scroll": [x, y], "dx": 0, "dy": 120}`, `{"text": "…"}` tai `{"key": "c", "modifiers": ["command"]}` |
 
@@ -125,6 +144,7 @@ Luvan antaa vain selvä kyllä: `Salli`, `kyllä`, `joo`, `allow` tai `yes`. Kai
 ## Asetukset
 
 - `defaults write fi.slemppa.TerminalHandler jarvisRemoteEnabled -bool false` sulkee puhelinreitit.
+- `defaults write fi.slemppa.TerminalHandler jarvisRemoteApprovals -bool false` näyttää puhelimessa vain Jarviksen omat kysymykset.
 - `defaults write fi.slemppa.TerminalHandler jarvisScreenEnabled -bool true` on sama kuin valikon **Salli ruudun ohjaus puhelimesta**.
 - `defaults write fi.slemppa.TerminalHandler jarvisRemoteHosts -array oma.nimi`: muut Host-nimet, jotka sallitaan `*.ts.net`-nimien lisäksi.
 - Pyynnöt kirjataan tiedostoon `~/Library/Application Support/TerminalHandler/jarvis-requests.log`.
