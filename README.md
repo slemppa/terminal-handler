@@ -1,13 +1,14 @@
 # Terminal Handler
 
-A small floating island for macOS that keeps you on top of every [Ghostty](https://ghostty.org) terminal and every [Claude Code](https://claude.com/claude-code) session you have open.
+Run Claude Code on your Mac from your iPhone. Talk to it, approve what it wants to do, and see and control the Mac's screen, without opening a remote desktop app or a single port to the internet.
 
-- **One dot per terminal:** orange = Claude is waiting for you, blue = Claude finished its turn, green = Claude is working, dim green = some other command is running, grey = idle.
-- **Hover to expand:** see each terminal's repo, git branch and what it is doing. Click a row to jump straight to that Ghostty tab.
-- **Answer Claude from the island:** permission requests (Allow / Deny) and `AskUserQuestion` multiple-choice questions pop open the island with a sound and a notification.
-- **The question follows you:** if you go to the terminal yourself (or click *Open window ↗*), the question is handed back to Claude's own prompt.
-- **Drag it anywhere.** It floats above all apps and Spaces and remembers its position.
-- **Never gets in Claude's way:** if the app isn't running, hangs, or is quit mid-question, Claude carries on exactly as without it (the hook gives up after 3 s without an acknowledgement, and held questions are returned after 30 min).
+At the desk, the same app is a small floating island that keeps you on top of every [Ghostty](https://ghostty.org) terminal and every [Claude Code](https://claude.com/claude-code) session you have open.
+
+- **Jarvis:** a headless Claude Code session on your Mac that you talk to instead of a terminal. Speak or type a command on the phone (or say "Hey Siri, Jarvis"), and the Mac does the work and reports back.
+- **Approve from the phone:** when Jarvis needs permission, the question comes to the phone. Answer *Salli* (Allow) or *Kiellä* (Deny) there or in the island, whichever is closer.
+- **The Mac's screen on the phone:** tap to click, long-press to right-click, scroll, drag and type with the iPhone keyboard (dictation included). Use it to answer any other Claude session's prompt too.
+- **Private by design:** the phone reaches the Mac over [Tailscale](https://tailscale.com) with `tailscale serve`, so only your own devices can connect. Every request needs an API key, and screen control is off until you turn it on.
+- **The island at the desk:** one dot per terminal shows which Claude is waiting for you, and you answer permission requests and `AskUserQuestion` prompts straight from it.
 
 > The UI is currently in Finnish. Pull requests for localization are welcome.
 
@@ -17,14 +18,16 @@ A small floating island for macOS that keeps you on top of every [Ghostty](https
 - Ghostty 1.4 or later (uses its AppleScript dictionary)
 - Claude Code with hooks (tested with 2.1.x)
 - Xcode / Swift 6.2+ toolchain to build
+- For remote use: Tailscale on the Mac and the iPhone, and an Apple developer account to install the iPhone app
 
-## Build and install
+## Install on the Mac
 
 ```sh
 git clone https://github.com/slemppa/terminal-handler.git
 cd terminal-handler
 scripts/bundle.sh          # builds, signs (Apple Development identity if found, else ad-hoc) and installs ~/Applications/TerminalHandler.app
 open ~/Applications/TerminalHandler.app
+mkdir -p ~/Jarvis          # Jarvis's working folder; add a CLAUDE.md here to give it instructions
 ```
 
 On first launch:
@@ -34,7 +37,55 @@ On first launch:
 
 Remove the hooks from the same menu.
 
-## Keyboard
+## Set up the phone
+
+1. **Tailscale:** sign in on the Mac and the iPhone with the same account, and turn on MagicDNS and HTTPS Certificates in the Tailscale admin console. Then, on the Mac:
+
+   ```sh
+   tailscale serve --bg 8765
+   tailscale serve status     # shows your address, e.g. https://my-mac.tail1234.ts.net
+   ```
+
+   Never use `tailscale funnel`: it would put Jarvis on the open internet.
+
+2. **Build the iPhone app:**
+
+   ```sh
+   brew install xcodegen
+   cd iOS
+   JARVIS_TEAM_ID=<your Apple team id> ./generate.sh   # optional: JARVIS_BUNDLE_ID=com.you.jarvis
+   open JarvisPhone.xcodeproj                         # pick your iPhone, press ⌘R
+   ```
+
+3. **Connect:** copy the API key from the island (right-click → Jarvis → **Kopioi API-avain**) and enter it in the app's settings together with the address from `tailscale serve status`.
+
+4. **Screen control (optional):** right-click the island → Jarvis → **Salli ruudun ohjaus puhelimesta**, and allow Screen Recording and Accessibility when macOS asks. While the phone is watching, the island shows a red phone badge and macOS shows its own recording indicator. Turn it off from the same menu.
+
+No iPhone app? A Siri Shortcut works too. Full setup, the Shortcut and the HTTP API: [`docs/jarvis-puhelin.md`](docs/jarvis-puhelin.md) (Finnish).
+
+### What is safe to expect
+
+- Jarvis listens on `127.0.0.1:8765` only. `tailscale serve` forwards your tailnet to it; nothing else can reach it.
+- Every phone request needs the API key, and browser requests are refused. With screen control on, the key gives full mouse and keyboard control of the Mac, so keep it private.
+- From the phone, Jarvis runs in Claude Code's `default` permission mode, so anything outside `~/Jarvis`'s allow list asks you first. On the Mac it runs in `auto` mode. Change them with `defaults write fi.slemppa.TerminalHandler jarvisRemotePermissionMode <mode>` and `jarvisPermissionMode <mode>`.
+- `defaults write fi.slemppa.TerminalHandler jarvisRemoteEnabled -bool false` turns off every phone route.
+
+## At the desk
+
+### The island
+
+- **One dot per terminal:** orange = Claude is waiting for you, blue = Claude finished its turn, green = Claude is working, dim green = some other command is running, grey = idle.
+- **Hover to expand:** see each terminal's repo, git branch and what it is doing. Click a row to jump straight to that Ghostty tab.
+- **Answer Claude from the island:** permission requests (Allow / Deny) and `AskUserQuestion` multiple-choice questions pop open the island with a sound and a notification.
+- **The question follows you:** if you go to the terminal yourself (or click *Open window ↗*), the question is handed back to Claude's own prompt.
+- **Drag it anywhere.** It floats above all apps and Spaces and remembers its position.
+- **Never gets in Claude's way:** if the app isn't running, hangs, or is quit mid-question, Claude carries on exactly as without it (the hook gives up after 3 s without an acknowledgement, and held questions are returned after 30 min).
+
+### Jarvis on the Mac
+
+Dictate with [FluidVoice](https://github.com/altic-dev/FluidVoice)'s Command Mode, which Terminal Handler serves as a local OpenAI-compatible endpoint on `127.0.0.1:8765`. The answer is read aloud with the macOS voice Satu. Notes: [`docs/jarvis-handoff.md`](docs/jarvis-handoff.md).
+
+### Keyboard
 
 - **⌃⌥Space** toggles the list; then **⌘1…⌘9** jumps to a terminal and **Esc** closes it.
 - Change the hotkey with `defaults write fi.slemppa.TerminalHandler hotkeyKeyCode -int <keycode>` and `hotkeyModifiers -int <carbon modifiers>`.
@@ -44,33 +95,15 @@ Remove the hooks from the same menu.
 - `th-hook` is a tiny helper Claude Code runs for its hooks. It finds the TTY of the `claude` process that ran it and forwards the hook payload to the app over a Unix socket in `~/Library/Application Support/TerminalHandler/`.
 - The app polls Ghostty over AppleScript for its terminals (id, TTY, working directory) and joins them to Claude sessions by TTY. Git repo and branch are read straight from `.git`.
 - Blocking hooks (`PermissionRequest`, `PreToolUse` for `AskUserQuestion`) are held until you answer in the island, or released with no output so Claude shows its normal prompt.
+- Jarvis runs `claude -p --output-format stream-json` in `~/Jarvis` and keeps resuming the same conversation until it has been idle for 15 minutes. Phone commands are jobs the phone polls for status, prompts and the final answer.
+- The phone's screen view is JPEG frames from ScreenCaptureKit, and its taps and keys are replayed on the Mac as CGEvents.
 
 Design notes: [`docs/superpowers/specs`](docs/superpowers/specs).
-
-## Jarvis (optional)
-
-Jarvis runs a headless Claude Code session on your Mac that you talk to instead of a terminal. Its permission questions show up in the island like any other session's.
-
-- **On the Mac:** dictate with [FluidVoice](https://github.com/altic-dev/FluidVoice)'s Command Mode, which Terminal Handler serves as a local OpenAI-compatible endpoint on `127.0.0.1:8765`. Notes: [`docs/jarvis-handoff.md`](docs/jarvis-handoff.md).
-- **From an iPhone:** the Jarvis app in `iOS/` (or a Siri Shortcut) reaches the Mac over [Tailscale](https://tailscale.com) with `tailscale serve`, never over the open internet. Speak or type a command, answer Allow/Deny on the phone, and, if you turn it on, see and control the Mac's screen from the phone. Setup: [`docs/jarvis-puhelin.md`](docs/jarvis-puhelin.md) (Finnish).
-
-Every phone route needs the API key from the island's menu. Screen control is off until you turn it on in the same menu, because the key then gives full control of the Mac.
-
-### Build the iPhone app
-
-```sh
-brew install xcodegen
-cd iOS
-JARVIS_TEAM_ID=<your Apple team id> ./generate.sh   # optional: JARVIS_BUNDLE_ID=com.you.jarvis
-open JarvisPhone.xcodeproj                         # pick your iPhone, press ⌘R
-```
-
-In the app's settings, enter the address `tailscale serve status` shows and the API key.
 
 ## Development
 
 ```sh
-swift test     # THCore: session state, hook protocol, git, settings installer
+swift test     # THCore: session state, hook protocol, git, settings installer, Jarvis routes
 swift build
 ```
 
