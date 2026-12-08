@@ -22,7 +22,7 @@ struct ContentView: View {
                 }
                 if session.isBusy {
                     Button("Lopeta", role: .cancel) { session.cancel() }
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Mak8rBrand.muted)
                 }
                 if !typing { history }
             }
@@ -32,7 +32,7 @@ struct ContentView: View {
             .contentShape(Rectangle())
             .onTapGesture { typing = false }
             .safeAreaInset(edge: .bottom) { composer }
-            .background(Color.black.ignoresSafeArea())
+            .background(Mak8rBrand.bg.ignoresSafeArea())
             .navigationTitle("Jarvis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -66,16 +66,18 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.1)))
+                .font(Mak8rBrand.sans(17))
+                .background(RoundedRectangle(cornerRadius: 20).fill(Mak8rBrand.alt))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Mak8rBrand.line))
             Button(action: sendDraft) {
-                Image(systemName: "arrow.up.circle.fill").font(.system(size: 34))
+                Image(systemName: "arrow.up.circle.fill").font(Mak8rBrand.sans(34))
             }
             .disabled(!canSend)
             .accessibilityLabel("Lähetä")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color.black)
+        .background(Mak8rBrand.bg)
     }
 
     private var canSend: Bool {
@@ -91,7 +93,7 @@ struct ContentView: View {
 
     private var statusText: some View {
         Text(session.phase.label)
-            .font(.system(size: 15, weight: .semibold))
+            .font(Mak8rBrand.sans(15, weight: .semibold))
             .foregroundStyle(session.phase.color)
             .contentTransition(.opacity)
             .animation(.easeOut(duration: 0.2), value: session.phase.label)
@@ -101,22 +103,22 @@ struct ContentView: View {
         VStack(spacing: 14) {
             if !session.heard.isEmpty {
                 Text("”\(session.heard)”")
-                    .font(.system(size: 20, weight: .medium))
+                    .font(Mak8rBrand.sans(20, weight: .medium))
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Mak8rBrand.ink)
             }
             if !session.reply.isEmpty {
                 ScrollView {
                     Text(session.reply)
-                        .font(.system(size: 17))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .font(Mak8rBrand.sans(17))
+                        .foregroundStyle(Mak8rBrand.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
                 .frame(maxHeight: 260)
             }
             if case .failed(let message) = session.phase, session.reply != message {
-                Text(message).font(.system(size: 15)).foregroundStyle(.red).multilineTextAlignment(.center)
+                Text(message).font(Mak8rBrand.sans(15)).foregroundStyle(Mak8rBrand.danger).multilineTextAlignment(.center)
             }
         }
     }
@@ -125,10 +127,10 @@ struct ContentView: View {
         if !session.history.isEmpty, !session.isBusy {
             List(session.history.dropFirst()) { entry in
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(entry.command).font(.system(size: 14, weight: .semibold))
-                    Text(entry.reply).font(.system(size: 13)).foregroundStyle(entry.failed ? .red : .secondary).lineLimit(2)
+                    Text(entry.command).font(Mak8rBrand.sans(14, weight: .semibold))
+                    Text(entry.reply).font(Mak8rBrand.sans(13)).foregroundStyle(entry.failed ? Mak8rBrand.danger : Mak8rBrand.muted).lineLimit(2)
                 }
-                .listRowBackground(Color.white.opacity(0.06))
+                .listRowBackground(Mak8rBrand.alt)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -153,8 +155,8 @@ struct MicButton: View {
                     .fill(phase.color.gradient)
                     .frame(width: 140, height: 140)
                 Image(systemName: phase.icon)
-                    .font(.system(size: 52, weight: .semibold))
-                    .foregroundStyle(.black)
+                    .font(Mak8rBrand.sans(52, weight: .semibold))
+                    .foregroundStyle(Mak8rBrand.onInk)
             }
         }
         .buttonStyle(PressStyle())
@@ -183,21 +185,20 @@ struct PromptCard: View {
     var body: some View {
         VStack(spacing: 14) {
             Text(question)
-                .font(.system(size: 18, weight: .semibold))
+                .font(Mak8rBrand.sans(18, weight: .semibold))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
+                .foregroundStyle(Mak8rBrand.ink)
             ForEach(options, id: \.self) { option in
                 Button { choose(option) } label: {
                     Text(option)
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .frame(maxWidth: .infinity, minHeight: 34)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(option == "Kiellä" ? .red : option == "Salli" ? .green : .orange)
+                .buttonStyle(Mak8rButtonStyle(option == "Salli" ? .primary : option == "Kiellä" ? .destructive : .secondary))
             }
         }
         .padding(18)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.08)))
+        .background(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.lg).fill(Mak8rBrand.surface))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.lg).strokeBorder(Mak8rBrand.line))
     }
 }
 
@@ -216,12 +217,12 @@ extension Session.Phase {
 
     var color: Color {
         switch self {
-        case .idle: .cyan
-        case .listening: .orange
-        case .sending, .working: .green
-        case .prompt: .orange
-        case .speaking: .blue
-        case .failed: .red
+        case .idle: Mak8rBrand.tint
+        case .listening: Mak8rBrand.warning
+        case .sending, .working: Mak8rBrand.success
+        case .prompt: Mak8rBrand.warning
+        case .speaking: Mak8rBrand.tint
+        case .failed: Mak8rBrand.danger
         }
     }
 

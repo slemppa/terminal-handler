@@ -15,7 +15,7 @@ struct ScreenView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Mak8rBrand.bg.ignoresSafeArea()
             ScreenCanvas(image: stream.image, screenSize: stream.screenSize, mode: mode) { stream.send($0) }
                 .ignoresSafeArea(edges: .horizontal)
             if stream.image == nil {
@@ -48,15 +48,15 @@ struct ScreenView: View {
     private var topBar: some View {
         HStack(spacing: 12) {
             Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
+                Image(systemName: "xmark").font(Mak8rBrand.sans(15, weight: .bold))
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .background(Circle().fill(Mak8rBrand.alt))
             }
             .accessibilityLabel("Sulje")
             if let error = stream.error {
-                Text(error).font(.system(size: 13)).foregroundStyle(.red).lineLimit(2)
+                Text(error).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.danger).lineLimit(2)
             } else {
-                Text("Macin ruutu").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                Text("Macin ruutu").font(Mak8rBrand.sans(14, weight: .semibold)).foregroundStyle(Mak8rBrand.muted)
             }
             Spacer()
             PendingPill()
@@ -65,15 +65,15 @@ struct ScreenView: View {
                     Button(shortcut.title) { stream.key(shortcut.key, modifiers: shortcut.modifiers) }
                 }
             } label: {
-                Image(systemName: "command").font(.system(size: 15, weight: .semibold))
+                Image(systemName: "command").font(Mak8rBrand.sans(15, weight: .semibold))
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .background(Circle().fill(Mak8rBrand.alt))
             }
             .accessibilityLabel("Pikanäppäimet")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
-        .background(Color.black.opacity(0.85))
+        .background(Mak8rBrand.bg.opacity(0.9))
     }
 
     private var controls: some View {
@@ -107,27 +107,27 @@ struct ScreenView: View {
                 .pickerStyle(.segmented)
                 Button { keyboard.toggle() } label: {
                     Image(systemName: keyboard ? "keyboard.chevron.compact.down" : "keyboard")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(Mak8rBrand.sans(18, weight: .semibold))
                         .frame(width: 52, height: 32)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(keyboard ? Color.cyan : Color.white.opacity(0.14)))
-                        .foregroundStyle(keyboard ? .black : .white)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(keyboard ? Mak8rBrand.tint : Mak8rBrand.alt))
+                        .foregroundStyle(keyboard ? Mak8rBrand.onInk : Mak8rBrand.ink)
                 }
                 .accessibilityLabel(keyboard ? "Piilota näppäimistö" : "Näppäimistö")
             }
             .padding(.horizontal, 14)
-            Text(mode.hint).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(mode.hint).font(Mak8rBrand.sans(11)).foregroundStyle(Mak8rBrand.muted)
         }
         .padding(.top, 8)
         .padding(.bottom, 6)
-        .background(Color.black.opacity(0.85))
+        .background(Mak8rBrand.bg.opacity(0.9))
     }
 
     @ViewBuilder private var placeholder: some View {
         if stream.error == nil {
-            ProgressView("Haetaan ruutua…").tint(.white).foregroundStyle(.secondary)
+            ProgressView("Haetaan ruutua…").tint(Mak8rBrand.ink).foregroundStyle(Mak8rBrand.muted)
         } else {
             Image(systemName: "display.trianglebadge.exclamationmark")
-                .font(.system(size: 44)).foregroundStyle(.secondary)
+                .font(Mak8rBrand.sans(44)).foregroundStyle(Mak8rBrand.muted)
         }
     }
 
@@ -172,11 +172,11 @@ private struct KeyButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 16, weight: .semibold))
+                .font(Mak8rBrand.sans(16, weight: .semibold))
                 .frame(minWidth: 40, minHeight: 34)
                 .padding(.horizontal, 4)
-                .background(RoundedRectangle(cornerRadius: 8).fill(held ? Color.cyan : Color.white.opacity(0.14)))
-                .foregroundStyle(held ? .black : .white)
+                .background(RoundedRectangle(cornerRadius: 8).fill(held ? Mak8rBrand.tint : Mak8rBrand.alt))
+                .foregroundStyle(held ? Mak8rBrand.onInk : Mak8rBrand.ink)
         }
         .sensoryFeedback(.selection, trigger: held)
     }
@@ -393,7 +393,7 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .black
+        backgroundColor = UIColor(Mak8rBrand.bg)
         scrollView.delegate = self
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 6
