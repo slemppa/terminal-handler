@@ -1,4 +1,4 @@
-// Lähde: mak8r-brand/dist/Mak8rBrand.swift (mak8r-brand @ bec88e4), kopioitu 2026-12-08.
+// Lähde: mak8r-brand/dist/Mak8rBrand.swift (mak8r-brand @ fa3e54e), kopioitu 2026-12-08.
 // Päivitä kopio, kun mak8r-brand/tokens.json muuttuu. Älä muokkaa käsin.
 // Generoitu tiedostosta mak8r-brand/tokens.json. Älä muokkaa käsin.
 // Rekisteröi fontit: lisää fonts/ttf/*.ttf kohdeohjelmaan ja Info.plist:iin (UIAppFonts / ATSApplicationFontsPath),
@@ -11,7 +11,7 @@ import AppKit
 import UIKit
 #endif
 
-public enum Mak8rProduct: String, CaseIterable {
+public enum Mak8rProduct: String, CaseIterable, Sendable {
     case mak8r
     case mail
     case ihmi

@@ -4,7 +4,7 @@ import SwiftUI
 
 public extension Mak8rBrand {
     /// Terminal Handlerin korostusväri: indigo.
-    static var product: Mak8rProduct { .terminal }
+    static let product: Mak8rProduct = .terminal
     /// Linkit, aktiivinen tila, valinnat ja fokus.
     static var tint: Color { accent(product) }
     /// Valitun rivin tausta.
