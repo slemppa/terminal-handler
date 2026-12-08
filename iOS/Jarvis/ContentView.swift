@@ -179,7 +179,10 @@ struct MicButton: View {
             default: nil
             }
         }
-        .accessibilityLabel(phase.label)
+        // A stable name with the state as its value, so VoiceOver says what the
+        // button is and what it is doing, not only the state.
+        .accessibilityLabel("Mikrofoni")
+        .accessibilityValue(phase.label)
     }
 }
 
