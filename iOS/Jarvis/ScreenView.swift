@@ -46,17 +46,20 @@ struct ScreenView: View {
     // MARK: Bars
 
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Mak8rBrand.Space.s2) {
             Button { dismiss() } label: {
-                Image(systemName: "xmark").font(Mak8rBrand.sans(15, weight: .bold))
+                Image(systemName: "xmark").font(Mak8rBrand.sans(15, weight: .semibold))
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(Mak8rBrand.alt))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
+            .buttonStyle(PressStyle())
             .accessibilityLabel("Sulje")
             if let error = stream.error {
                 Text(error).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.danger).lineLimit(2)
             } else {
-                Text("Macin ruutu").font(Mak8rBrand.sans(14, weight: .semibold)).foregroundStyle(Mak8rBrand.muted)
+                Text("Macin ruutu").font(Mak8rBrand.sans(15, weight: .semibold)).foregroundStyle(Mak8rBrand.muted)
             }
             Spacer()
             PendingPill()
@@ -68,18 +71,19 @@ struct ScreenView: View {
                 Image(systemName: "command").font(Mak8rBrand.sans(15, weight: .semibold))
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(Mak8rBrand.alt))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
             .accessibilityLabel("Pikanäppäimet")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(Mak8rBrand.bg.opacity(0.9))
+        .padding(.horizontal, Mak8rBrand.Space.s2)
+        .background { Mak8rBarBackground().ignoresSafeArea(edges: [.top, .horizontal]) }
     }
 
     private var controls: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Mak8rBrand.Space.s2) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: Mak8rBrand.Space.s2) {
                     ForEach(["command", "shift", "option", "control"], id: \.self) { name in
                         KeyButton(label: Self.symbol(name), held: modifiers.contains(name)) { toggle(name) }
                     }
@@ -93,9 +97,9 @@ struct ScreenView: View {
                     KeyButton(label: "⌫") { press("delete") }
                     KeyButton(label: "↩") { press("return") }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Mak8rBrand.Space.s4)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: Mak8rBrand.Space.s3) {
                 Picker("Tila", selection: $mode) {
                     Image(systemName: "cursorarrow.click").tag(ScreenCanvasView.Mode.point)
                         .accessibilityLabel("Osoita")
@@ -107,19 +111,22 @@ struct ScreenView: View {
                 .pickerStyle(.segmented)
                 Button { keyboard.toggle() } label: {
                     Image(systemName: keyboard ? "keyboard.chevron.compact.down" : "keyboard")
-                        .font(Mak8rBrand.sans(18, weight: .semibold))
+                        .font(Mak8rBrand.sans(17, weight: .semibold))
                         .frame(width: 52, height: 32)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(keyboard ? Mak8rBrand.tint : Mak8rBrand.alt))
+                        .background(keyboard ? Mak8rBrand.tint : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
                         .foregroundStyle(keyboard ? Mak8rBrand.onInk : Mak8rBrand.ink)
+                        .frame(height: 44)
+                        .contentShape(.rect)
                 }
+                .buttonStyle(PressStyle())
                 .accessibilityLabel(keyboard ? "Piilota näppäimistö" : "Näppäimistö")
             }
-            .padding(.horizontal, 14)
-            Text(mode.hint).font(Mak8rBrand.sans(11)).foregroundStyle(Mak8rBrand.muted)
+            .padding(.horizontal, Mak8rBrand.Space.s4)
+            Text(mode.hint).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted)
         }
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(Mak8rBrand.bg.opacity(0.9))
+        .padding(.top, Mak8rBrand.Space.s2)
+        .padding(.bottom, Mak8rBrand.Space.s2)
+        .background { Mak8rBarBackground().ignoresSafeArea(edges: [.bottom, .horizontal]) }
     }
 
     @ViewBuilder private var placeholder: some View {
@@ -172,13 +179,17 @@ private struct KeyButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(Mak8rBrand.sans(16, weight: .semibold))
-                .frame(minWidth: 40, minHeight: 34)
-                .padding(.horizontal, 4)
-                .background(RoundedRectangle(cornerRadius: 8).fill(held ? Mak8rBrand.tint : Mak8rBrand.alt))
+                .font(Mak8rBrand.sans(17, weight: .medium))
+                .frame(minWidth: 40, minHeight: 36)
+                .padding(.horizontal, Mak8rBrand.Space.s1)
+                .background(held ? Mak8rBrand.tint : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
                 .foregroundStyle(held ? Mak8rBrand.onInk : Mak8rBrand.ink)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
+        .buttonStyle(PressStyle())
         .sensoryFeedback(.selection, trigger: held)
+        .accessibilityAddTraits(held ? .isSelected : [])
     }
 }
 
