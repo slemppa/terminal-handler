@@ -41,7 +41,7 @@ struct JarvisPillBadge: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Mak8rBrand.Space.s1) {
             Image(systemName: "waveform")
                 .font(Mak8rBrand.sans(11, weight: .semibold))
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: animating)
@@ -66,8 +66,8 @@ struct JarvisCard: View {
     let jarvis: JarvisController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
+            HStack(spacing: Mak8rBrand.Space.s2) {
                 Image(systemName: "waveform")
                     .font(Mak8rBrand.sans(12, weight: .semibold))
                     .foregroundStyle(jarvis.phase.color)
@@ -77,9 +77,9 @@ struct JarvisCard: View {
                     .foregroundStyle(jarvis.phase == .idle ? Mak8rBrand.muted : jarvis.phase.color)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Spacer(minLength: 6)
+                Spacer(minLength: Mak8rBrand.Space.s2)
                 if !jarvis.queued.isEmpty {
-                    Text("+\(jarvis.queued.count) jonossa").font(Mak8rBrand.sans(10, weight: .medium)).foregroundStyle(Mak8rBrand.muted)
+                    Text("+\(jarvis.queued.count) jonossa").font(Mak8rBrand.sans(11, weight: .medium)).foregroundStyle(Mak8rBrand.muted)
                 }
                 if jarvis.isSpeaking {
                     Button("Hiljaa") { jarvis.stopSpeaking() }.buttonStyle(IslandButtonStyle())
@@ -106,7 +106,7 @@ struct JarvisCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(12)
+        .padding(Mak8rBrand.Space.s3)
         .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.line))
         .contentShape(.rect)
