@@ -1,3 +1,4 @@
+import Mak8rBrand
 import SwiftUI
 import THCore
 
@@ -9,11 +10,11 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 extension Dot {
     var color: Color {
         switch self {
-        case .orange: Color(red: 1.0, green: 0.62, blue: 0.04)
-        case .blue: Color(red: 0.04, green: 0.52, blue: 1.0)
-        case .green: Color(red: 0.19, green: 0.82, blue: 0.35)
-        case .dimGreen: Color(red: 0.19, green: 0.82, blue: 0.35).opacity(0.45)
-        case .grey: Color.secondary
+        case .orange: Mak8rBrand.warning
+        case .blue: Mak8rBrand.tint
+        case .green: Mak8rBrand.success
+        case .dimGreen: Mak8rBrand.success.opacity(0.45)
+        case .grey: Mak8rBrand.faint
         }
     }
 }
@@ -98,6 +99,8 @@ struct IslandView: View {
                 }
             }
             .padding(.horizontal, flare)
+            .foregroundStyle(Mak8rBrand.ink)
+            .font(Mak8rBrand.sans(13))
             // Liquid Glass brings its own rim, highlights and Reduce Transparency fallback.
             // A dark tint gives it body over any wallpaper, like a system HUD,
             // so it can be found at a glance and the dots keep their contrast.
@@ -144,15 +147,15 @@ private struct PillContent: View {
             }
             if model.screenShare.active {
                 Image(systemName: "iphone.radiowaves.left.and.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.red)
+                    .font(Mak8rBrand.sans(11, weight: .semibold))
+                    .foregroundStyle(Mak8rBrand.danger)
                     .padding(.leading, 3)
                     .help("Puhelin katsoo ja ohjaa ruutua")
                     .accessibilityLabel("Ruutu jaettu puhelimeen")
             }
             if model.waitingCount > 0 {
                 Text("\(model.waitingCount) odottaa")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(Mak8rBrand.sans(11, weight: .semibold))
                     .foregroundStyle(Dot.orange.color)
                     .padding(.leading, 3)
                     .contentTransition(.numericText())
@@ -181,8 +184,8 @@ private struct ExpandedContent: View {
             }
             if model.rows.isEmpty, !model.jarvis.isRecent {
                 Text("Ei avoimia Ghostty-terminaaleja")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .font(Mak8rBrand.sans(12))
+                    .foregroundStyle(Mak8rBrand.muted)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 8)
             } else {
@@ -214,33 +217,33 @@ private struct TerminalRowView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(row.repo)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(Mak8rBrand.sans(13, weight: .semibold))
                             .lineLimit(1)
                         if let branch = row.branch {
                             Text(branch)
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                                .font(Mak8rBrand.mono(11))
+                                .foregroundStyle(Mak8rBrand.muted)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
                     }
                     Text(row.activity)
-                        .font(.system(size: 11))
-                        .foregroundStyle(row.dot == .orange ? Dot.orange.color : .secondary)
+                        .font(Mak8rBrand.sans(11))
+                        .foregroundStyle(row.dot == .orange ? Dot.orange.color : Mak8rBrand.muted)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 Spacer(minLength: 8)
                 if let shortcut {
                     Text("⌘\(shortcut)")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(keyboardMode ? .secondary : .tertiary)
+                        .font(Mak8rBrand.mono(10, weight: .medium))
+                        .foregroundStyle(keyboardMode ? Mak8rBrand.muted : Mak8rBrand.faint)
                 }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .contentShape(.rect)
-            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 10, style: .continuous))
+            .background(hovering ? Mak8rBrand.alt : .clear, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
         }
         .buttonStyle(PressableStyle())
         .onHover { hovering = $0 }
@@ -261,13 +264,13 @@ private struct QuestionCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 DotView(dot: .orange, size: 8)
-                Text(isJarvis ? "Jarvis" : row?.repo ?? "Claude").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(isJarvis ? "Jarvis" : row?.repo ?? "Claude").font(Mak8rBrand.sans(13, weight: .semibold)).lineLimit(1)
                 if let branch = row?.branch {
-                    Text(branch).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(branch).font(Mak8rBrand.mono(11)).foregroundStyle(Mak8rBrand.muted).lineLimit(1)
                 }
                 Spacer()
                 if queued > 0 {
-                    Text("+\(queued) jonossa").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    Text("+\(queued) jonossa").font(Mak8rBrand.sans(10, weight: .medium)).foregroundStyle(Mak8rBrand.muted)
                 }
             }
             switch request.kind {
@@ -282,7 +285,8 @@ private struct QuestionCard: View {
             }
         }
         .padding(12)
-        .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 14, style: .continuous))
+        .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.line))
     }
 
     private func open() {
@@ -302,14 +306,14 @@ private struct PermissionBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tool == "Bash" ? "Saako \(agent) ajaa komennon?" : "Saako \(agent) käyttää työkalua \(tool)?")
-                .font(.system(size: 13))
+                .font(Mak8rBrand.sans(13))
             Text(detail)
-                .font(.system(size: 11, design: .monospaced))
+                .font(Mak8rBrand.mono(11))
                 .lineLimit(5)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
-                .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 8, style: .continuous))
+                .background(Mak8rBrand.bg, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
             HStack(spacing: 6) {
                 Button("Salli") { decide(.allow) }.buttonStyle(IslandButtonStyle(prominent: true))
                 Button("Kiellä") { decide(.deny) }.buttonStyle(IslandButtonStyle())
@@ -334,15 +338,15 @@ private struct QuestionBody: View {
                 HStack {
                     if !question.header.isEmpty {
                         Text(question.header.uppercased())
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .font(Mak8rBrand.sans(10, weight: .semibold))
+                            .foregroundStyle(Mak8rBrand.muted)
                     }
                     Spacer()
                     if questions.count > 1 {
-                        Text("\(index + 1)/\(questions.count)").font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text("\(index + 1)/\(questions.count)").font(Mak8rBrand.sans(10)).foregroundStyle(Mak8rBrand.muted)
                     }
                 }
-                Text(question.question).font(.system(size: 13))
+                Text(question.question).font(Mak8rBrand.sans(13))
                 VStack(spacing: 4) {
                     ForEach(question.options, id: \.self) { option in
                         OptionButton(option: option, selected: selected.contains(option.label)) {
@@ -362,7 +366,7 @@ private struct QuestionBody: View {
             }
         } else {
             HStack {
-                Text("Claude kysyy jotain, mitä ei voi näyttää tässä.").font(.system(size: 12))
+                Text("Claude kysyy jotain, mitä ei voi näyttää tässä.").font(Mak8rBrand.sans(12))
                 Spacer()
                 if let open { Button("Avaa ikkuna ↗", action: open).buttonStyle(IslandButtonStyle()) }
             }
@@ -399,9 +403,9 @@ private struct OptionButton: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(option.label).font(.system(size: 12, weight: .medium))
+                Text(option.label).font(Mak8rBrand.sans(12, weight: .medium))
                 if !option.description.isEmpty {
-                    Text(option.description).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(option.description).font(Mak8rBrand.sans(11)).foregroundStyle(Mak8rBrand.muted).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -409,8 +413,10 @@ private struct OptionButton: View {
             .padding(.vertical, 7)
             .contentShape(.rect)
             .background(
-                selected ? Dot.blue.color.opacity(0.35) : Color.primary.opacity(hovering ? 0.14 : 0.08),
-                in: .rect(cornerRadius: 9, style: .continuous))
+                selected ? Mak8rBrand.tintSoft : hovering ? Mak8rBrand.alt : Mak8rBrand.surface,
+                in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous)
+                .strokeBorder(selected ? Mak8rBrand.tint : Mak8rBrand.line))
         }
         .buttonStyle(PressableStyle())
         .onHover { hovering = $0 }
@@ -428,20 +434,12 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
+/// The island's small buttons: the prominent one is ink, as every Mak8r primary button.
 struct IslandButtonStyle: ButtonStyle {
     var prominent = false
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: prominent ? .semibold : .regular))
-            .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(prominent ? Dot.blue.color : Color.primary.opacity(0.13), in: .rect(cornerRadius: 8, style: .continuous))
-            .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        Mak8rButtonStyle(prominent ? .primary : .secondary, compact: true).makeBody(configuration: configuration)
     }
 }
 
@@ -471,6 +469,10 @@ struct IslandMenu: View {
             if model.jarvis.isBusy || model.jarvis.isSpeaking {
                 Button("Keskeytä Jarvis") { model.jarvis.cancel() }
             }
+        }
+        Divider()
+        Section(Mak8rBrand.lockup) {
+            Link(Mak8rBrand.lockupLinkTitle, destination: Mak8rBrand.lockupURL)
         }
         Divider()
         Button("Lopeta Terminal Handler") {

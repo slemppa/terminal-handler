@@ -33,6 +33,8 @@ final class IslandPanel: NSPanel {
         isFloatingPanel = true
         level = .statusBar
         backgroundColor = .clear
+        // The island is always a dark HUD at the notch: the Mak8r tokens resolve to their dark values.
+        appearance = NSAppearance(named: .darkAqua)
         isOpaque = false
         hasShadow = false
         hidesOnDeactivate = false

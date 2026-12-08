@@ -13,6 +13,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/TerminalHandler" "$APP/Contents/MacOS/TerminalHandler"
 cp "$BIN/th-hook" "$APP/Contents/MacOS/th-hook"
+# Geist and Geist Mono (Mak8r brand); registered at launch by Mak8rBrand.registerFonts().
+cp Resources/Fonts/*.ttf Resources/Fonts/OFL.txt "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

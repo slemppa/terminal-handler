@@ -1,13 +1,14 @@
+import Mak8rBrand
 import SwiftUI
 import THCore
 
 extension JarvisController.Phase {
     var color: Color {
         switch self {
-        case .idle: Color(white: 0.45)
+        case .idle: Mak8rBrand.faint
         case .received: Dot.blue.color
         case .thinking: Dot.green.color
-        case .speaking: Color(red: 0.38, green: 0.78, blue: 1.0)
+        case .speaking: Mak8rBrand.tint
         case .failed: Dot.orange.color
         }
     }
@@ -42,10 +43,10 @@ struct JarvisPillBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "waveform")
-                .font(.system(size: 11, weight: .semibold))
+                .font(Mak8rBrand.sans(11, weight: .semibold))
                 .symbolEffect(.variableColor.iterative, options: .repeating, isActive: animating)
             Text(jarvis.phase.pillLabel)
-                .font(.system(size: 11, weight: .semibold))
+                .font(Mak8rBrand.sans(11, weight: .semibold))
         }
         .foregroundStyle(jarvis.phase.color)
         .contentTransition(.opacity)
@@ -68,17 +69,17 @@ struct JarvisCard: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 7) {
                 Image(systemName: "waveform")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Mak8rBrand.sans(12, weight: .semibold))
                     .foregroundStyle(jarvis.phase.color)
-                Text("Jarvis").font(.system(size: 13, weight: .semibold))
+                Text("Jarvis").font(Mak8rBrand.sans(13, weight: .semibold))
                 Text(jarvis.phase.label)
-                    .font(.system(size: 11))
-                    .foregroundStyle(jarvis.phase == .idle ? .secondary : jarvis.phase.color)
+                    .font(Mak8rBrand.sans(11))
+                    .foregroundStyle(jarvis.phase == .idle ? Mak8rBrand.muted : jarvis.phase.color)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 6)
                 if !jarvis.queued.isEmpty {
-                    Text("+\(jarvis.queued.count) jonossa").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    Text("+\(jarvis.queued.count) jonossa").font(Mak8rBrand.sans(10, weight: .medium)).foregroundStyle(Mak8rBrand.muted)
                 }
                 if jarvis.isSpeaking {
                     Button("Hiljaa") { jarvis.stopSpeaking() }.buttonStyle(IslandButtonStyle())
@@ -88,15 +89,15 @@ struct JarvisCard: View {
             }
             if !jarvis.transcript.isEmpty {
                 Text("”\(jarvis.transcript)”")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .font(Mak8rBrand.sans(12))
+                    .foregroundStyle(Mak8rBrand.muted)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !jarvis.reply.isEmpty {
                 ScrollView {
                     Text(jarvis.reply)
-                        .font(.system(size: 13))
+                        .font(Mak8rBrand.sans(13))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -106,7 +107,8 @@ struct JarvisCard: View {
             }
         }
         .padding(12)
-        .background(Color.white.opacity(0.07), in: .rect(cornerRadius: 14, style: .continuous))
+        .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.line))
         .contentShape(.rect)
         // A click anywhere on the card silences Satu.
         .onTapGesture { jarvis.stopSpeaking() }
