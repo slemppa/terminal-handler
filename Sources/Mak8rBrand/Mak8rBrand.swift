@@ -1,4 +1,4 @@
-// Lähde: mak8r-brand/dist/Mak8rBrand.swift (mak8r-brand @ 4da614f), kopioitu 2026-12-08.
+// Lähde: mak8r-brand/dist/Mak8rBrand.swift (mak8r-brand @ 5bacece), kopioitu 2026-12-08.
 // Päivitä kopio, kun mak8r-brand/tokens.json muuttuu. Älä muokkaa käsin.
 // Generoitu tiedostosta mak8r-brand/tokens.json. Älä muokkaa käsin.
 // Rekisteröi fontit: lisää fonts/ttf/*.ttf kohdeohjelmaan ja Info.plist:iin (UIAppFonts / ATSApplicationFontsPath),
@@ -31,7 +31,7 @@ public enum Mak8rBrand {
     public static let faint = dynamic(light: 0x8C8C88, dark: 0x6E6E6A)
     public static let line = dynamic(light: 0xE4E4E2, dark: 0x242426)
     public static let lineStrong = dynamic(light: 0xB4B8BE, dark: 0x3A3A3E)
-    public static let success = dynamic(light: 0x1E8E3E, dark: 0x4CB86A)
+    public static let success = dynamic(light: 0x1A7F37, dark: 0x4CB86A)
     public static let warning = dynamic(light: 0xA15C07, dark: 0xE0A145)
     public static let danger = dynamic(light: 0xB3261E, dark: 0xF2766B)
     public static let onInk = dynamic(light: 0xFFFFFF, dark: 0x0F0F10)
