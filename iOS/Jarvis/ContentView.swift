@@ -191,7 +191,7 @@ struct PromptCard: View {
             ForEach(options, id: \.self) { option in
                 Button { choose(option) } label: {
                     Text(option)
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(Mak8rButtonStyle(option == "Salli" ? .primary : option == "Kiellä" ? .destructive : .secondary))
             }

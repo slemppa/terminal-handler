@@ -268,7 +268,7 @@ struct PendingCard: View {
 
     private func choiceButton(_ title: String, kind: Mak8rButtonStyle.Kind, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).frame(maxWidth: .infinity, minHeight: 28)
+            Text(title).frame(maxWidth: .infinity)
         }
         .buttonStyle(Mak8rButtonStyle(kind))
     }

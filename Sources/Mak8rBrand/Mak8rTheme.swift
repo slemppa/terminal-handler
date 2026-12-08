@@ -34,16 +34,17 @@ public struct Mak8rButtonStyle: ButtonStyle {
         configuration.label
             .font(Mak8rBrand.sans(compact ? 12 : 17, weight: .medium))
             .foregroundStyle(foreground)
-            .padding(.horizontal, compact ? 12 : 16)
-            .padding(.vertical, compact ? 5 : 10)
+            .padding(.horizontal, compact ? Mak8rBrand.Space.s3 : Mak8rBrand.Space.s4)
+            .padding(.vertical, compact ? Mak8rBrand.Space.s1 : Mak8rBrand.Space.s3)
             .background(background.opacity(configuration.isPressed ? 0.85 : 1), in: shape)
             .overlay {
                 if kind != .primary { shape.strokeBorder(Mak8rBrand.line, lineWidth: 1) }
             }
             .contentShape(shape)
             .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.timingCurve(0.2, 0.7, 0.2, 1, duration: 0.14), value: configuration.isPressed)
+            // Painallus näkyy heti pressIn-hetkellä, jousella ja keskeytettävästi.
+            .scaleEffect(configuration.isPressed ? Mak8rBrand.Motion.pressScale : 1)
+            .animation(Mak8rBrand.Motion.spring, value: configuration.isPressed)
     }
 
     private var foreground: Color {
@@ -64,7 +65,7 @@ public struct Mak8rLockup: View {
     public init() {}
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s1) {
             Text(Mak8rBrand.lockup)
                 .font(Mak8rBrand.sans(15, weight: .semibold))
                 .foregroundStyle(Mak8rBrand.ink)
