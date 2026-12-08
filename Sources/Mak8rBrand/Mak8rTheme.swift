@@ -60,6 +60,22 @@ public struct Mak8rButtonStyle: ButtonStyle {
     }
 }
 
+/// Floating bars (composer, toolbars): bg 72 % over a blur, so content reads
+/// through them. Reduce Transparency makes them solid (BRAND.md §5).
+public struct Mak8rBarBackground: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    public init() {}
+
+    public var body: some View {
+        if reduceTransparency {
+            Mak8rBrand.bg
+        } else {
+            Mak8rBrand.bg.opacity(0.72).background(.ultraThinMaterial)
+        }
+    }
+}
+
 /// "Terminal Handler · Mak8r" ja linkki "Mak8r-tuote" Asetukset- tai Tietoja-näkymään.
 public struct Mak8rLockup: View {
     public init() {}
