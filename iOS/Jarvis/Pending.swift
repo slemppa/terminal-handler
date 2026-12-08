@@ -149,27 +149,42 @@ struct PendingSection: View {
     @Environment(PendingWatcher.self) private var watcher
 
     var body: some View {
+        // One container, so the modifiers below apply once and not per child.
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s3) { content }
+            // Answered cards leave at once (optimistic); the list closes up on a spring.
+            .animation(Mak8rBrand.Motion.spring, value: watcher.visible.map(\.id))
+            .animation(Mak8rBrand.Motion.spring, value: watcher.notice)
+            .sensoryFeedback(.success, trigger: watcher.answering.count) { old, new in new > old }
+            .sensoryFeedback(.error, trigger: watcher.notice) { _, new in new != nil }
+    }
+
+    @ViewBuilder private var content: some View {
         let items = watcher.visible
         if let notice = watcher.notice {
             Button { watcher.notice = nil } label: {
                 Label(notice, systemImage: "exclamationmark.triangle.fill")
-                    .font(Mak8rBrand.sans(14, weight: .semibold))
+                    .font(Mak8rBrand.sans(15, weight: .semibold))
                     .foregroundStyle(Mak8rBrand.warning)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md).fill(Mak8rBrand.alt))
-                    .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md).strokeBorder(Mak8rBrand.warning))
+                    .padding(Mak8rBrand.Space.s3)
+                    .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.warning))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityHint("Napauta piilottaaksesi")
+            .transition(.opacity)
         }
         if !items.isEmpty {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: Mak8rBrand.Space.s3) {
+                    // Label style: Geist Mono, upper case, open tracking.
                     Text(items.count == 1 ? "Odottaa sinua" : "Odottaa sinua · \(items.count)")
-                        .font(Mak8rBrand.sans(13, weight: .semibold))
+                        .textCase(.uppercase)
+                        .font(Mak8rBrand.mono(12, weight: .medium))
+                        .tracking(0.72)
                         .foregroundStyle(Mak8rBrand.warning)
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(items) { PendingCard(item: $0) }
                 }
             }
@@ -186,17 +201,17 @@ struct PendingCard: View {
     @State private var picked: [String: Set<String>] = [:]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Text(item.repo).font(Mak8rBrand.sans(15, weight: .bold))
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s3) {
+            HStack(spacing: Mak8rBrand.Space.s2) {
+                Text(item.repo).font(Mak8rBrand.sans(15, weight: .semibold))
                 if let branch = item.branch {
-                    Text(branch).font(Mak8rBrand.mono(13)).foregroundStyle(Mak8rBrand.muted)
+                    Text(branch).font(Mak8rBrand.mono(12)).foregroundStyle(Mak8rBrand.muted)
                 }
                 if let commit = item.commit {
                     Text(commit).font(Mak8rBrand.mono(12)).foregroundStyle(Mak8rBrand.faint)
                 }
                 Spacer()
-                Text(Self.age(item.ageSeconds)).font(Mak8rBrand.sans(12)).foregroundStyle(Mak8rBrand.muted)
+                Text(Self.age(item.ageSeconds)).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted)
             }
             if let cwd = item.shortCwd {
                 Label(cwd, systemImage: "folder")
@@ -207,30 +222,30 @@ struct PendingCard: View {
             }
             if item.isPermission { permission } else { questions }
         }
-        .padding(14)
+        .padding(Mak8rBrand.Space.s4)
         .foregroundStyle(Mak8rBrand.ink)
-        .background(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md).fill(Mak8rBrand.surface))
-        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md).strokeBorder(Mak8rBrand.line))
+        .background(Mak8rBrand.surface, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.line))
     }
 
     @ViewBuilder private var permission: some View {
         if let description = item.description {
-            Text(description).font(Mak8rBrand.sans(16, weight: .semibold))
+            Text(description).font(Mak8rBrand.sans(17, weight: .semibold))
         }
         Text(item.detail ?? item.tool ?? "")
             .font(Mak8rBrand.mono(13))
             .foregroundStyle(Mak8rBrand.ink)
             .lineLimit(6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm).fill(Mak8rBrand.alt))
+            .padding(Mak8rBrand.Space.s3)
+            .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
         if let diff = item.diff, !diff.isEmpty { DiffView(lines: diff, truncated: item.diffTruncated ?? false) }
         if let hosts = item.hosts, !hosts.isEmpty {
             Label("Yhdistää: " + hosts.joined(separator: ", "), systemImage: "network")
                 .font(Mak8rBrand.sans(13, weight: .semibold))
                 .foregroundStyle(Mak8rBrand.warning)
         }
-        HStack(spacing: 10) {
+        HStack(spacing: Mak8rBrand.Space.s3) {
             choiceButton("Kiellä", kind: .destructive) { watcher.answer(item, choice: "Kiellä") }
             choiceButton("Salli", kind: .primary) { watcher.answer(item, choice: "Salli") }
         }
@@ -239,24 +254,28 @@ struct PendingCard: View {
     @ViewBuilder private var questions: some View {
         let list = item.questions ?? []
         ForEach(list, id: \.question) { q in
-            VStack(alignment: .leading, spacing: 8) {
-                Text(q.question).font(Mak8rBrand.sans(16, weight: .semibold))
-                if q.multiSelect { Text("Valitse yksi tai useampi").font(Mak8rBrand.sans(12)).foregroundStyle(Mak8rBrand.muted) }
+            VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
+                Text(q.question).font(Mak8rBrand.sans(17, weight: .semibold))
+                if q.multiSelect { Text("Valitse yksi tai useampi").font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted) }
                 ForEach(q.options, id: \.self) { option in
                     let on = picked[q.question, default: []].contains(option.label)
                     Button { toggle(option.label, in: q, of: list) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(option.label).font(Mak8rBrand.sans(15, weight: .semibold))
+                        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s1) {
+                            Text(option.label).font(Mak8rBrand.sans(15, weight: .medium))
                             if !option.description.isEmpty {
-                                Text(option.description).font(Mak8rBrand.sans(12)).foregroundStyle(Mak8rBrand.muted).multilineTextAlignment(.leading)
+                                Text(option.description).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted).multilineTextAlignment(.leading)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .background(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm).fill(on ? Mak8rBrand.tintSoft : Mak8rBrand.alt))
-                        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm).strokeBorder(on ? Mak8rBrand.tint : Mak8rBrand.line))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, Mak8rBrand.Space.s3)
+                        .padding(.vertical, Mak8rBrand.Space.s2)
+                        .background(on ? Mak8rBrand.tintSoft : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous).strokeBorder(on ? Mak8rBrand.tint : Mak8rBrand.line))
+                        .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .sensoryFeedback(.selection, trigger: on)
                 }
             }
         }
@@ -318,23 +337,23 @@ struct DiffView: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text("\(line.op) \(line.text)")
                         .font(Mak8rBrand.mono(12))
                         .foregroundStyle(line.op == "+" ? Mak8rBrand.success : line.op == "-" ? Mak8rBrand.danger : Mak8rBrand.muted)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, Mak8rBrand.Space.s2)
                         .frame(minWidth: 0, alignment: .leading)
                         .background(line.op == "+" ? Mak8rBrand.success.opacity(0.12) : line.op == "-" ? Mak8rBrand.danger.opacity(0.12) : .clear)
                 }
                 if truncated {
-                    Text("… lisää rivejä Macilla").font(Mak8rBrand.sans(12)).foregroundStyle(Mak8rBrand.muted).padding(.horizontal, 6)
+                    Text("… lisää rivejä Macilla").font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted).padding(.horizontal, Mak8rBrand.Space.s2)
                 }
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, Mak8rBrand.Space.s2)
         }
         .frame(maxHeight: 260)
-        .background(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm).fill(Mak8rBrand.alt))
+        .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
     }
 }
 
@@ -348,16 +367,19 @@ struct PendingPill: View {
         if count > 0 {
             Button { open = true } label: {
                 Label("\(count)", systemImage: "exclamationmark.bubble.fill")
-                    .font(Mak8rBrand.sans(14, weight: .bold))
-                    .padding(.horizontal, 12)
+                    .font(Mak8rBrand.sans(15, weight: .semibold))
+                    .padding(.horizontal, Mak8rBrand.Space.s3)
                     .frame(height: 36)
                     .background(Capsule().fill(Mak8rBrand.warning))
                     .foregroundStyle(Mak8rBrand.onInk)
+                    .frame(height: 44)
+                    .contentShape(.rect)
             }
+            .buttonStyle(PressStyle())
             .accessibilityLabel("Odottaa sinua: \(count)")
             .sensoryFeedback(.warning, trigger: count) { old, new in new > old }
             .sheet(isPresented: $open) {
-                ScrollView { PendingSection().padding(16) }
+                ScrollView { PendingSection().padding(Mak8rBrand.Space.s4) }
                     .environment(watcher)
                     .presentationDetents([.medium, .large])
                     .presentationBackground(Mak8rBrand.bg)
