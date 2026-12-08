@@ -256,7 +256,8 @@ extension Session.Phase {
 
     var icon: String {
         switch self {
-        case .idle, .failed: "mic.fill"
+        case .idle: "mic.fill"
+        case .failed: "exclamationmark.triangle.fill"
         case .listening: "waveform"
         case .sending, .working: "ellipsis"
         case .prompt: "questionmark"
