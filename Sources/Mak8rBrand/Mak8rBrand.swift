@@ -1,4 +1,4 @@
-// Lähde: mak8r-brand/dist/Mak8rBrand.swift (mak8r-brand @ fa3e54e), kopioitu 2026-12-08.
+// Lähde: mak8r-brand/dist/Mak8rBrand.swift (mak8r-brand @ 4da614f), kopioitu 2026-12-08.
 // Päivitä kopio, kun mak8r-brand/tokens.json muuttuu. Älä muokkaa käsin.
 // Generoitu tiedostosta mak8r-brand/tokens.json. Älä muokkaa käsin.
 // Rekisteröi fontit: lisää fonts/ttf/*.ttf kohdeohjelmaan ja Info.plist:iin (UIAppFonts / ATSApplicationFontsPath),
@@ -80,6 +80,14 @@ public enum Mak8rBrand {
         public static let s8: CGFloat = 64
         public static let s9: CGFloat = 96
         public static let s10: CGFloat = 128
+    }
+
+    /// Jouset (apple-design): oletus ilman ylilyöntiä, vauhdillinen vain heilautuksen jälkeen.
+    public enum Motion {
+        public static let spring = Animation.spring(response: 0.35, dampingFraction: 1)
+        public static let springMomentum = Animation.spring(response: 0.35, dampingFraction: 0.8)
+        public static let springSheet = Animation.spring(response: 0.3, dampingFraction: 0.86)
+        public static let pressScale: CGFloat = 0.97
     }
 
     /// Geist, jos fontti on rekisteröity; muuten järjestelmäfontti samalla koolla.
