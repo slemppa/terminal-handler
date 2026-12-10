@@ -628,18 +628,21 @@ final class KeyCaptureView: UIView, UIKeyInput {
 
 // MARK: - Orientation
 
-/// The app is portrait only, except while the screen is shown: the Mac's
-/// display is wide, so turning the phone sideways makes it far bigger.
+/// On a phone the app is portrait only, except while the screen is shown:
+/// the Mac's display is wide, so turning the phone sideways makes it far
+/// bigger. An iPad turns freely.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var allowsLandscape = false
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        Self.allowsLandscape ? .allButUpsideDown : .portrait
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
+        return Self.allowsLandscape ? .allButUpsideDown : .portrait
     }
 }
 
 enum Orientation {
     @MainActor static func allowLandscape(_ allowed: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         AppDelegate.allowsLandscape = allowed
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {

@@ -28,6 +28,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 12)
+            .frame(maxWidth: 640)  // a readable column on an iPad
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onTapGesture { typing = false }
@@ -75,6 +76,8 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
         .background(Color.black)
     }
 
