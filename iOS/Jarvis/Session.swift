@@ -29,7 +29,8 @@ final class Session {
     private(set) var reply = ""
     private(set) var history: [Entry] = []
     /// Set when "näytä ruutu" was said or typed; the view opens the screen.
-    var showScreen = false
+    /// The app opens on the screen once the Mac is set up.
+    var showScreen = Settings.client != nil
 
     private let listener = Listener()
     private let speaker = Speaker()

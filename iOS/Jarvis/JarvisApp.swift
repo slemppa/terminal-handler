@@ -29,6 +29,7 @@ struct JarvisApp: App {
     /// Siri ("Hei Siri, Jarvis") opens the app and asks it to listen.
     private func startIfAsked() {
         guard ListenRequest.take() else { return }
+        session.showScreen = false  // the app opens on the screen; listening needs the mic view
         session.start()
     }
 }

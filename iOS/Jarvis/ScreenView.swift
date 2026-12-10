@@ -115,7 +115,11 @@ struct ScreenView: View {
                 .accessibilityLabel(keyboard ? "Piilota näppäimistö" : "Näppäimistö")
             }
             .padding(.horizontal, 14)
+            // Two lines always, so the bar keeps its height when the mode changes.
             Text(mode.hint).font(.system(size: 11)).foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
         }
         .padding(.top, 8)
         .padding(.bottom, 6)
@@ -420,7 +424,7 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         scrollView.frame = bounds
-        if bounds.size != laidOutFor { relayout() }
+        if bounds.size != laidOutFor { relayout(keepZoom: true) }
     }
 
     func setImage(_ image: UIImage?, screenSize: CGSize) {
@@ -436,10 +440,19 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
     }
 
     /// Fits the image at zoom 1. Runs when the view or the Mac's display
-    /// changes shape, e.g. when the phone is turned sideways.
-    private func relayout() {
+    /// changes shape, e.g. when the phone is turned sideways. When only the
+    /// view changes (the keyboard opens, the bars change height) the zoom
+    /// stays, and so does the spot of the screen in the middle.
+    private func relayout(keepZoom: Bool = false) {
         guard imageAspect > 0, bounds.width > 0, bounds.height > 0 else { return }
         laidOutFor = bounds.size
+        let zoom = scrollView.zoomScale
+        let old = imageView.bounds.size
+        var focus: CGPoint?
+        if keepZoom, zoom > 1, old.width > 0, old.height > 0 {
+            let middle = scrollView.convert(CGPoint(x: scrollView.bounds.midX, y: scrollView.bounds.midY), to: imageView)
+            focus = CGPoint(x: middle.x / old.width, y: middle.y / old.height)
+        }
         scrollView.zoomScale = 1
         let fit = bounds.width / bounds.height > imageAspect
             ? CGSize(width: bounds.height * imageAspect, height: bounds.height)
@@ -447,6 +460,16 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
         imageView.frame = CGRect(origin: .zero, size: fit)
         scrollView.contentSize = fit
         centerImage()
+        guard let focus else { return }
+        scrollView.zoomScale = zoom
+        let inset = scrollView.contentInset
+        let content = scrollView.contentSize
+        let view = scrollView.bounds.size
+        let x = focus.x * content.width - view.width / 2
+        let y = focus.y * content.height - view.height / 2
+        scrollView.contentOffset = CGPoint(
+            x: min(max(x, -inset.left), max(-inset.left, content.width + inset.right - view.width)),
+            y: min(max(y, -inset.top), max(-inset.top, content.height + inset.bottom - view.height)))
     }
 
     private func centerImage() {
