@@ -3,8 +3,10 @@ import UIKit
 
 /// The Mac's screen on the phone: tap to click, pinch to zoom, type with
 /// the phone's own keyboard. Frames come from `/jarvis/screen/frame` one
-/// after another; input goes to `/jarvis/screen/input` in order.
+/// after another; input goes to `/jarvis/screen/input` in order. Jarvis
+/// also takes spoken commands here, so you can watch it carry them out.
 struct ScreenView: View {
+    let session: Session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var stream = ScreenStream()
@@ -26,6 +28,7 @@ struct ScreenView: View {
                 .opacity(0.01)
                 .accessibilityHidden(true)
         }
+        .overlay(alignment: .bottom) { VoiceCard(session: session).padding(10) }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .safeAreaInset(edge: .bottom, spacing: 0) { controls }
         .statusBarHidden()
@@ -109,6 +112,7 @@ struct ScreenView: View {
                         .accessibilityLabel("Vedä")
                 }
                 .pickerStyle(.segmented)
+                voiceButton
                 Button { keyboard.toggle() } label: {
                     Image(systemName: keyboard ? "keyboard.chevron.compact.down" : "keyboard")
                         .font(Mak8rBrand.sans(17, weight: .semibold))
@@ -122,11 +126,35 @@ struct ScreenView: View {
                 .accessibilityLabel(keyboard ? "Piilota näppäimistö" : "Näppäimistö")
             }
             .padding(.horizontal, Mak8rBrand.Space.s4)
+            // Two lines always, so the bar keeps its height when the mode changes.
             Text(mode.hint).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted)
+                .lineLimit(2, reservesSpace: true)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Mak8rBrand.Space.s4)
         }
         .padding(.top, Mak8rBrand.Space.s2)
         .padding(.bottom, Mak8rBrand.Space.s2)
         .background { Mak8rBarBackground().ignoresSafeArea(edges: [.bottom, .horizontal]) }
+    }
+
+    /// Speak to Jarvis: start, send now, or silence the answer.
+    private var voiceButton: some View {
+        Button {
+            keyboard = false
+            session.mainButton()
+        } label: {
+            Image(systemName: session.phase.icon)
+                .font(Mak8rBrand.sans(17, weight: .semibold))
+                .frame(width: 52, height: 32)
+                .background(session.isBusy ? session.phase.color : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+                .foregroundStyle(session.isBusy ? Mak8rBrand.onInk : Mak8rBrand.ink)
+                .frame(height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressStyle())
+        .disabled(!session.phase.tappable)
+        .sensoryFeedback(.impact, trigger: session.isBusy)
+        .accessibilityLabel(session.isBusy ? session.phase.label : "Puhu Jarvisille")
     }
 
     @ViewBuilder private var placeholder: some View {
@@ -168,6 +196,86 @@ struct ScreenView: View {
         case "option": "⌥"
         default: "⌃"
         }
+    }
+}
+
+/// What was said to Jarvis and what it is doing, over the Mac's screen.
+/// Goes away by itself soon after the answer.
+private struct VoiceCard: View {
+    let session: Session
+    @State private var visible = false
+
+    var body: some View {
+        Group {
+            if visible { card.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(Mak8rBrand.Motion.springSheet, value: visible)
+        .onAppear { visible = session.isBusy }
+        .task(id: session.phase) {
+            if session.phase == .idle {
+                guard visible else { return }
+                try? await Task.sleep(for: .seconds(session.reply.isEmpty ? 0 : 6))
+                if !Task.isCancelled { visible = false }
+            } else {
+                visible = true
+            }
+        }
+    }
+
+    private func questionText(_ question: String) -> some View {
+        Text(question).font(Mak8rBrand.sans(15)).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(session.phase == .idle ? "Valmis" : session.phase.label)
+                    .font(Mak8rBrand.sans(13, weight: .semibold))
+                    .foregroundStyle(session.phase.color)
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    if session.isBusy { session.cancel() }
+                    visible = false
+                } label: {
+                    Image(systemName: "xmark").font(Mak8rBrand.sans(13, weight: .semibold))
+                        .frame(width: 44, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(Mak8rBrand.muted)
+                .accessibilityLabel(session.isBusy ? "Lopeta" : "Piilota")
+            }
+            if !session.heard.isEmpty {
+                Text("”\(session.heard)”").font(Mak8rBrand.sans(15, weight: .medium)).lineLimit(2)
+            }
+            if case .prompt(let question, let options) = session.phase {
+                // Never cut off: a permission must show the whole command.
+                ViewThatFits(in: .vertical) {
+                    questionText(question)
+                    ScrollView { questionText(question) }.scrollIndicatorsFlash(onAppear: true)
+                }
+                .frame(maxHeight: 130)
+                .fixedSize(horizontal: false, vertical: question.count < 120)
+                HStack(spacing: 8) {
+                    ForEach(options, id: \.self) { option in
+                        Button { session.choose(option) } label: {
+                            Text(option).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(Mak8rButtonStyle(option == "Kiellä" ? .destructive : option == "Salli" ? .primary : .secondary))
+                    }
+                }
+            } else if case .failed(let message) = session.phase {
+                Text(message).font(Mak8rBrand.sans(15)).foregroundStyle(Mak8rBrand.danger).lineLimit(3)
+            } else if !session.reply.isEmpty {
+                Text(session.reply).font(Mak8rBrand.sans(15)).lineLimit(4)
+            }
+        }
+        .foregroundStyle(Mak8rBrand.ink)
+        .padding(.horizontal, Mak8rBrand.Space.s4)
+        .padding(.vertical, Mak8rBrand.Space.s2)
+        .frame(maxWidth: 520)
+        .background(Mak8rBrand.surface, in: .rect(cornerRadius: Mak8rBrand.Radius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.lg, style: .continuous).strokeBorder(Mak8rBrand.line))
     }
 }
 
@@ -431,7 +539,7 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         scrollView.frame = bounds
-        if bounds.size != laidOutFor { relayout() }
+        if bounds.size != laidOutFor { relayout(keepZoom: true) }
     }
 
     func setImage(_ image: UIImage?, screenSize: CGSize) {
@@ -447,10 +555,19 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
     }
 
     /// Fits the image at zoom 1. Runs when the view or the Mac's display
-    /// changes shape, e.g. when the phone is turned sideways.
-    private func relayout() {
+    /// changes shape, e.g. when the phone is turned sideways. When only the
+    /// view changes (the keyboard opens, the bars change height) the zoom
+    /// stays, and so does the spot of the screen in the middle.
+    private func relayout(keepZoom: Bool = false) {
         guard imageAspect > 0, bounds.width > 0, bounds.height > 0 else { return }
         laidOutFor = bounds.size
+        let zoom = scrollView.zoomScale
+        let old = imageView.bounds.size
+        var focus: CGPoint?
+        if keepZoom, zoom > 1, old.width > 0, old.height > 0 {
+            let middle = scrollView.convert(CGPoint(x: scrollView.bounds.midX, y: scrollView.bounds.midY), to: imageView)
+            focus = CGPoint(x: middle.x / old.width, y: middle.y / old.height)
+        }
         scrollView.zoomScale = 1
         let fit = bounds.width / bounds.height > imageAspect
             ? CGSize(width: bounds.height * imageAspect, height: bounds.height)
@@ -458,6 +575,16 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
         imageView.frame = CGRect(origin: .zero, size: fit)
         scrollView.contentSize = fit
         centerImage()
+        guard let focus else { return }
+        scrollView.zoomScale = zoom
+        let inset = scrollView.contentInset
+        let content = scrollView.contentSize
+        let view = scrollView.bounds.size
+        let x = focus.x * content.width - view.width / 2
+        let y = focus.y * content.height - view.height / 2
+        scrollView.contentOffset = CGPoint(
+            x: min(max(x, -inset.left), max(-inset.left, content.width + inset.right - view.width)),
+            y: min(max(y, -inset.top), max(-inset.top, content.height + inset.bottom - view.height)))
     }
 
     private func centerImage() {
@@ -616,18 +743,21 @@ final class KeyCaptureView: UIView, UIKeyInput {
 
 // MARK: - Orientation
 
-/// The app is portrait only, except while the screen is shown: the Mac's
-/// display is wide, so turning the phone sideways makes it far bigger.
+/// On a phone the app is portrait only, except while the screen is shown:
+/// the Mac's display is wide, so turning the phone sideways makes it far
+/// bigger. An iPad turns freely.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var allowsLandscape = false
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        Self.allowsLandscape ? .allButUpsideDown : .portrait
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
+        return Self.allowsLandscape ? .allButUpsideDown : .portrait
     }
 }
 
 enum Orientation {
     @MainActor static func allowLandscape(_ allowed: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         AppDelegate.allowsLandscape = allowed
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {

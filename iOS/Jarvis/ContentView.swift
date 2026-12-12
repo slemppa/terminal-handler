@@ -20,6 +20,12 @@ struct ContentView: View {
                 } else {
                     MicButton(phase: session.phase) { session.mainButton() }
                 }
+                if !session.isBusy, !typing {
+                    Button { session.startTalk() } label: {
+                        Label("Juttele", systemImage: "bubble.left.and.bubble.right.fill")
+                    }
+                    .buttonStyle(Mak8rButtonStyle(.secondary))
+                }
                 if session.isBusy {
                     Button("Lopeta", role: .cancel) { session.cancel() }
                         .foregroundStyle(Mak8rBrand.muted)
@@ -28,6 +34,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, Mak8rBrand.Space.s5)
             .padding(.bottom, Mak8rBrand.Space.s3)
+            .frame(maxWidth: 640)  // a readable column on an iPad
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onTapGesture { typing = false }
@@ -46,7 +53,8 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .fullScreenCover(isPresented: $session.showScreen) { ScreenView().environment(pending) }
+            .fullScreenCover(isPresented: $session.showScreen) { ScreenView(session: session).environment(pending) }
+            .fullScreenCover(isPresented: $session.showTalk) { TalkView() }
             .onAppear { if Settings.client == nil { showSettings = true } }
         }
     }
@@ -79,6 +87,8 @@ struct ContentView: View {
         }
         .padding(.horizontal, Mak8rBrand.Space.s4)
         .padding(.vertical, Mak8rBrand.Space.s2)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
         .background { Mak8rBarBackground().ignoresSafeArea(edges: .bottom) }
     }
 

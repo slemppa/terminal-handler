@@ -29,7 +29,9 @@ final class Session {
     private(set) var reply = ""
     private(set) var history: [Entry] = []
     /// Set when "näytä ruutu" was said or typed; the view opens the screen.
-    var showScreen = false
+    /// The app opens on the screen once the Mac is set up.
+    var showScreen = Settings.client != nil
+    var showTalk = false
 
     private let listener = Listener()
     private let speaker = Speaker()
@@ -92,6 +94,21 @@ final class Session {
         listener.cancel()
         speaker.stop()
         phase = .idle
+    }
+
+    /// Opens the conversation; the microphone belongs to one at a time.
+    func startTalk() {
+        if isBusy { cancel() }
+        guard showScreen else {
+            showTalk = true
+            return
+        }
+        // Two covers cannot be swapped in one step: let the screen close first.
+        showScreen = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            showTalk = true
+        }
     }
 
     func choose(_ option: String) {
@@ -160,7 +177,7 @@ final class Session {
         } catch is CancellationError {
         } catch {
             if Task.isCancelled { return }
-            let message = (error as? URLError).map(Self.describe) ?? error.localizedDescription
+            let message = RemoteError.describe(error)
             phase = .failed(message)
             record(failed: true, reply: message)
         }
@@ -182,14 +199,5 @@ final class Session {
     private func record(failed: Bool, reply: String) {
         history.insert(Entry(command: heard, reply: reply, failed: failed), at: 0)
         if history.count > 30 { history.removeLast() }
-    }
-
-    private static func describe(_ error: URLError) -> String {
-        switch error.code {
-        case .cannotFindHost, .cannotConnectToHost, .notConnectedToInternet, .timedOut:
-            "Mac ei vastaa. Onko Tailscale päällä puhelimessa ja Macilla?"
-        default:
-            error.localizedDescription
-        }
     }
 }

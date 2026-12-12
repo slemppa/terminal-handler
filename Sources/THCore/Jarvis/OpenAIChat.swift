@@ -60,6 +60,8 @@ public enum JarvisAPI {
         case remoteCommand
         case remoteStatus
         case remoteAnswer
+        /// The spoken conversation (see `TalkEvent`).
+        case talk
         /// Every question the island holds (see `PendingAPI`).
         case pendingList
         case pendingAnswer
@@ -71,7 +73,7 @@ public enum JarvisAPI {
         /// Reachable from another device through `tailscale serve`.
         public var isRemote: Bool {
             switch self {
-            case .remoteCommand, .remoteStatus, .remoteAnswer, .pendingList, .pendingAnswer, .screenFrame, .screenInput: true
+            case .remoteCommand, .remoteStatus, .remoteAnswer, .talk, .pendingList, .pendingAnswer, .screenFrame, .screenInput: true
             default: false
             }
         }
@@ -88,6 +90,7 @@ public enum JarvisAPI {
         if path.hasSuffix("/jarvis/command") { return .remoteCommand }
         if path.hasSuffix("/jarvis/status") { return .remoteStatus }
         if path.hasSuffix("/jarvis/answer") { return .remoteAnswer }
+        if path.hasSuffix("/jarvis/talk") { return .talk }
         if path.hasSuffix("/jarvis/pending/answer") { return .pendingAnswer }
         if path.hasSuffix("/jarvis/pending") { return .pendingList }
         if path.hasSuffix("/jarvis/screen/frame") { return .screenFrame }
@@ -147,7 +150,7 @@ public enum JarvisAPI {
         switch route {
         case .models, .notFound:
             return request.method == "GET" ? nil : .method
-        case .remoteCommand, .remoteStatus, .remoteAnswer, .pendingList, .pendingAnswer, .screenFrame, .screenInput:
+        case .remoteCommand, .remoteStatus, .remoteAnswer, .talk, .pendingList, .pendingAnswer, .screenFrame, .screenInput:
             guard request.method == "POST" else { return .method }
             guard (request.header("content-type") ?? "").lowercased().contains("application/json") else { return .notJSON }
             let given = bearerToken(request.header("authorization")) ?? request.header("x-api-key")

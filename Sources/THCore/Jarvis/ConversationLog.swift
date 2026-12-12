@@ -9,6 +9,7 @@ public struct ConversationLog: Sendable {
     public enum Source: String, Sendable {
         case mac = "Mac"
         case phone = "puhelin"
+        case talk = "juttelu"
     }
 
     public var directory: URL

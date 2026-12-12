@@ -146,6 +146,9 @@ private struct PillContent: View {
             if model.jarvis.phase != .idle {
                 JarvisPillBadge(jarvis: model.jarvis).padding(.leading, Mak8rBrand.Space.s1)
             }
+            if model.talk.isRunning {
+                TalkPillBadge(talk: model.talk).padding(.leading, Mak8rBrand.Space.s1)
+            }
             if model.screenShare.active {
                 Image(systemName: "iphone.radiowaves.left.and.right")
                     .font(Mak8rBrand.sans(11, weight: .semibold))
@@ -176,6 +179,9 @@ private struct ExpandedContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Mak8rBrand.Space.s3) {
+            if model.talk.isRecent {
+                TalkCard(talk: model.talk) { controller.collapse() }
+            }
             if model.jarvis.isRecent {
                 JarvisCard(jarvis: model.jarvis)
             }
@@ -183,7 +189,7 @@ private struct ExpandedContent: View {
                 QuestionCard(model: model, request: request, queued: model.pending.count - 1, controller: controller)
                     .id(request.id)
             }
-            if model.rows.isEmpty, !model.jarvis.isRecent {
+            if model.rows.isEmpty, !model.jarvis.isRecent, !model.talk.isRecent {
                 Text("Ei avoimia Ghostty-terminaaleja")
                     .font(Mak8rBrand.sans(12))
                     .foregroundStyle(Mak8rBrand.muted)
@@ -198,6 +204,7 @@ private struct ExpandedContent: View {
                     }
                 }
             }
+            if !model.talk.isRecent { TalkStartRow(talk: model.talk) }
         }
         .padding(Mak8rBrand.Space.s3)
         .frame(width: 400)
@@ -467,6 +474,17 @@ struct IslandMenu: View {
                         JarvisSettings.screenEnabled = on
                         if on { ScreenShare.askForPermissions() }
                     }))
+                Menu("Juttelun ääni (ElevenLabs)") {
+                    Picker("Ääni", selection: Binding(get: { TalkVoice.voiceID }, set: { TalkVoice.choose($0) })) {
+                        ForEach(TalkVoice.voices, id: \.id) { Text($0.name).tag($0.id) }
+                    }
+                    .pickerStyle(.inline)
+                    Divider()
+                    Toggle("Macilla Macin oma ääni", isOn: Binding(
+                        get: { MacTalk.usesMacVoice }, set: { MacTalk.usesMacVoice = $0 }))
+                    Button("Liitä API-avain leikepöydältä") { TalkVoice.pasteKey() }
+                    Button("Poista API-avain") { TalkVoice.removeKey() }
+                }
             } else {
                 Text("Portti \(String(JarvisSettings.port)) on varattu")
             }

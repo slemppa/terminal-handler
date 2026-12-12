@@ -16,6 +16,15 @@ targets:
     platform: iOS
     sources:
       - Jarvis
+      # Shared with the Mac.
+      - path: ../Sources/THCore/Jarvis/TranscriptAssembler.swift
+        group: Shared
+      - path: ../Sources/THCore/Jarvis/TalkGoodbye.swift
+        group: Shared
+      - path: ../Sources/TerminalHandler/Voice/Listener.swift
+        group: Shared
+      - path: ../Sources/TerminalHandler/Voice/Speaker.swift
+        group: Shared
       # Mak8r brand: tokens and theme shared with the Mac app, Geist fonts.
       - path: ../Sources/Mak8rBrand
         group: Brand
@@ -28,7 +37,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: ${JARVIS_BUNDLE_ID}
         PRODUCT_NAME: Jarvis
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Jarvis
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Jarvis kuuntelee komentosi.
@@ -37,4 +46,6 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # Landscape only while the Mac's screen is shown (AppDelegate).
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        # An iPad turns freely: its windows resize anyway.
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
