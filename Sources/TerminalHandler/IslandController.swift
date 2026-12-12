@@ -33,6 +33,8 @@ final class IslandPanel: NSPanel {
         isFloatingPanel = true
         level = .statusBar
         backgroundColor = .clear
+        // The island is always a dark HUD at the notch: the Mak8r tokens resolve to their dark values.
+        appearance = NSAppearance(named: .darkAqua)
         isOpaque = false
         hasShadow = false
         hidesOnDeactivate = false
@@ -50,8 +52,12 @@ private struct Spring {
     var value: CGFloat
     var velocity: CGFloat
     var target: CGFloat
+    /// Samat arvot kuin Mak8rBrand.Motion.spring (1.0 / 0.35 s); tämä
+    /// jousi ajetaan itse display linkillä, jotta irrotusnopeus siirtyy sille.
     var damping: CGFloat = 1
-    var response: CGFloat = 0.4
+    var response: CGFloat = 0.35
+    /// Mak8rBrand.Motion.springMomentum: vain heiton jälkeen.
+    static let momentumDamping: CGFloat = 0.8
 
     mutating func step(_ dt: CGFloat) {
         let stiffness = pow(2 * .pi / response, 2)
@@ -305,9 +311,9 @@ final class IslandController {
         // A throw earns a touch of bounce; a plain drop settles without one.
         // Never bounce up into the top edge.
         let thrown = hypot(velocity.dx, velocity.dy) > 400
-        springX = Spring(value: anchor.x, velocity: velocity.dx, target: target.x, damping: thrown ? 0.85 : 1)
+        springX = Spring(value: anchor.x, velocity: velocity.dx, target: target.x, damping: thrown ? Spring.momentumDamping : 1)
         springY = Spring(value: anchor.y, velocity: velocity.dy, target: target.y,
-                         damping: thrown && !state.docked ? 0.85 : 1)
+                         damping: thrown && !state.docked ? Spring.momentumDamping : 1)
         let link = panel.displayLink(target: linkTarget, selector: #selector(DisplayLinkTarget.tick(_:)))
         link.add(to: .main, forMode: .common)
         displayLink = link

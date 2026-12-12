@@ -17,7 +17,7 @@ struct ScreenView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Mak8rBrand.bg.ignoresSafeArea()
             ScreenCanvas(image: stream.image, screenSize: stream.screenSize, mode: mode) { stream.send($0) }
                 .ignoresSafeArea(edges: .horizontal)
             if stream.image == nil {
@@ -49,17 +49,20 @@ struct ScreenView: View {
     // MARK: Bars
 
     private var topBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Mak8rBrand.Space.s2) {
             Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
+                Image(systemName: "xmark").font(Mak8rBrand.sans(15, weight: .semibold))
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .background(Circle().fill(Mak8rBrand.alt))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
+            .buttonStyle(PressStyle())
             .accessibilityLabel("Sulje")
             if let error = stream.error {
-                Text(error).font(.system(size: 13)).foregroundStyle(.red).lineLimit(2)
+                Text(error).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.danger).lineLimit(2)
             } else {
-                Text("Macin ruutu").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                Text("Macin ruutu").font(Mak8rBrand.sans(15, weight: .semibold)).foregroundStyle(Mak8rBrand.muted)
             }
             Spacer()
             PendingPill()
@@ -68,21 +71,22 @@ struct ScreenView: View {
                     Button(shortcut.title) { stream.key(shortcut.key, modifiers: shortcut.modifiers) }
                 }
             } label: {
-                Image(systemName: "command").font(.system(size: 15, weight: .semibold))
+                Image(systemName: "command").font(Mak8rBrand.sans(15, weight: .semibold))
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(Color.white.opacity(0.14)))
+                    .background(Circle().fill(Mak8rBrand.alt))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             }
             .accessibilityLabel("Pikanäppäimet")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 6)
-        .background(Color.black.opacity(0.85))
+        .padding(.horizontal, Mak8rBrand.Space.s2)
+        .background { Mak8rBarBackground().ignoresSafeArea(edges: [.top, .horizontal]) }
     }
 
     private var controls: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Mak8rBrand.Space.s2) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: Mak8rBrand.Space.s2) {
                     ForEach(["command", "shift", "option", "control"], id: \.self) { name in
                         KeyButton(label: Self.symbol(name), held: modifiers.contains(name)) { toggle(name) }
                     }
@@ -96,9 +100,9 @@ struct ScreenView: View {
                     KeyButton(label: "⌫") { press("delete") }
                     KeyButton(label: "↩") { press("return") }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Mak8rBrand.Space.s4)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: Mak8rBrand.Space.s3) {
                 Picker("Tila", selection: $mode) {
                     Image(systemName: "cursorarrow.click").tag(ScreenCanvasView.Mode.point)
                         .accessibilityLabel("Osoita")
@@ -111,23 +115,26 @@ struct ScreenView: View {
                 voiceButton
                 Button { keyboard.toggle() } label: {
                     Image(systemName: keyboard ? "keyboard.chevron.compact.down" : "keyboard")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(Mak8rBrand.sans(17, weight: .semibold))
                         .frame(width: 52, height: 32)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(keyboard ? Color.cyan : Color.white.opacity(0.14)))
-                        .foregroundStyle(keyboard ? .black : .white)
+                        .background(keyboard ? Mak8rBrand.tint : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+                        .foregroundStyle(keyboard ? Mak8rBrand.onInk : Mak8rBrand.ink)
+                        .frame(height: 44)
+                        .contentShape(.rect)
                 }
+                .buttonStyle(PressStyle())
                 .accessibilityLabel(keyboard ? "Piilota näppäimistö" : "Näppäimistö")
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Mak8rBrand.Space.s4)
             // Two lines always, so the bar keeps its height when the mode changes.
-            Text(mode.hint).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(mode.hint).font(Mak8rBrand.sans(13)).foregroundStyle(Mak8rBrand.muted)
                 .lineLimit(2, reservesSpace: true)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Mak8rBrand.Space.s4)
         }
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .background(Color.black.opacity(0.85))
+        .padding(.top, Mak8rBrand.Space.s2)
+        .padding(.bottom, Mak8rBrand.Space.s2)
+        .background { Mak8rBarBackground().ignoresSafeArea(edges: [.bottom, .horizontal]) }
     }
 
     /// Speak to Jarvis: start, send now, or silence the answer.
@@ -137,11 +144,14 @@ struct ScreenView: View {
             session.mainButton()
         } label: {
             Image(systemName: session.phase.icon)
-                .font(.system(size: 18, weight: .semibold))
+                .font(Mak8rBrand.sans(17, weight: .semibold))
                 .frame(width: 52, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8).fill(session.isBusy ? session.phase.color : Color.white.opacity(0.14)))
-                .foregroundStyle(session.isBusy ? .black : .white)
+                .background(session.isBusy ? session.phase.color : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+                .foregroundStyle(session.isBusy ? Mak8rBrand.onInk : Mak8rBrand.ink)
+                .frame(height: 44)
+                .contentShape(.rect)
         }
+        .buttonStyle(PressStyle())
         .disabled(!session.phase.tappable)
         .sensoryFeedback(.impact, trigger: session.isBusy)
         .accessibilityLabel(session.isBusy ? session.phase.label : "Puhu Jarvisille")
@@ -149,10 +159,10 @@ struct ScreenView: View {
 
     @ViewBuilder private var placeholder: some View {
         if stream.error == nil {
-            ProgressView("Haetaan ruutua…").tint(.white).foregroundStyle(.secondary)
+            ProgressView("Haetaan ruutua…").tint(Mak8rBrand.ink).foregroundStyle(Mak8rBrand.muted)
         } else {
             Image(systemName: "display.trianglebadge.exclamationmark")
-                .font(.system(size: 44)).foregroundStyle(.secondary)
+                .font(Mak8rBrand.sans(44)).foregroundStyle(Mak8rBrand.muted)
         }
     }
 
@@ -199,7 +209,7 @@ private struct VoiceCard: View {
         Group {
             if visible { card.transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
-        .animation(.spring(duration: 0.3), value: visible)
+        .animation(Mak8rBrand.Motion.springSheet, value: visible)
         .onAppear { visible = session.isBusy }
         .task(id: session.phase) {
             if session.phase == .idle {
@@ -213,14 +223,14 @@ private struct VoiceCard: View {
     }
 
     private func questionText(_ question: String) -> some View {
-        Text(question).font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
+        Text(question).font(Mak8rBrand.sans(15)).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(session.phase == .idle ? "Valmis" : session.phase.label)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(Mak8rBrand.sans(13, weight: .semibold))
                     .foregroundStyle(session.phase.color)
                     .lineLimit(1)
                 Spacer()
@@ -228,15 +238,15 @@ private struct VoiceCard: View {
                     if session.isBusy { session.cancel() }
                     visible = false
                 } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold))
-                        .frame(width: 32, height: 32)
+                    Image(systemName: "xmark").font(Mak8rBrand.sans(13, weight: .semibold))
+                        .frame(width: 44, height: 32)
                         .contentShape(Rectangle())
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Mak8rBrand.muted)
                 .accessibilityLabel(session.isBusy ? "Lopeta" : "Piilota")
             }
             if !session.heard.isEmpty {
-                Text("”\(session.heard)”").font(.system(size: 15, weight: .medium)).lineLimit(2)
+                Text("”\(session.heard)”").font(Mak8rBrand.sans(15, weight: .medium)).lineLimit(2)
             }
             if case .prompt(let question, let options) = session.phase {
                 // Never cut off: a permission must show the whole command.
@@ -249,24 +259,23 @@ private struct VoiceCard: View {
                 HStack(spacing: 8) {
                     ForEach(options, id: \.self) { option in
                         Button { session.choose(option) } label: {
-                            Text(option).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 32)
+                            Text(option).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(option == "Kiellä" ? .red : option == "Salli" ? .green : .orange)
+                        .buttonStyle(Mak8rButtonStyle(option == "Kiellä" ? .destructive : option == "Salli" ? .primary : .secondary))
                     }
                 }
             } else if case .failed(let message) = session.phase {
-                Text(message).font(.system(size: 14)).foregroundStyle(.red).lineLimit(3)
+                Text(message).font(Mak8rBrand.sans(15)).foregroundStyle(Mak8rBrand.danger).lineLimit(3)
             } else if !session.reply.isEmpty {
-                Text(session.reply).font(.system(size: 14)).foregroundStyle(.white.opacity(0.85)).lineLimit(4)
+                Text(session.reply).font(Mak8rBrand.sans(15)).lineLimit(4)
             }
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .foregroundStyle(Mak8rBrand.ink)
+        .padding(.horizontal, Mak8rBrand.Space.s4)
+        .padding(.vertical, Mak8rBrand.Space.s2)
         .frame(maxWidth: 520)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.82)))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(0.14)))
+        .background(Mak8rBrand.surface, in: .rect(cornerRadius: Mak8rBrand.Radius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.lg, style: .continuous).strokeBorder(Mak8rBrand.line))
     }
 }
 
@@ -278,13 +287,17 @@ private struct KeyButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 16, weight: .semibold))
-                .frame(minWidth: 40, minHeight: 34)
-                .padding(.horizontal, 4)
-                .background(RoundedRectangle(cornerRadius: 8).fill(held ? Color.cyan : Color.white.opacity(0.14)))
-                .foregroundStyle(held ? .black : .white)
+                .font(Mak8rBrand.sans(17, weight: .medium))
+                .frame(minWidth: 40, minHeight: 36)
+                .padding(.horizontal, Mak8rBrand.Space.s1)
+                .background(held ? Mak8rBrand.tint : Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+                .foregroundStyle(held ? Mak8rBrand.onInk : Mak8rBrand.ink)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
+        .buttonStyle(PressStyle())
         .sensoryFeedback(.selection, trigger: held)
+        .accessibilityAddTraits(held ? .isSelected : [])
     }
 }
 
@@ -499,7 +512,7 @@ final class ScreenCanvasView: UIView, UIScrollViewDelegate {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .black
+        backgroundColor = UIColor(Mak8rBrand.bg)
         scrollView.delegate = self
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 6

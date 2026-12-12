@@ -33,7 +33,14 @@ struct SettingsView: View {
                 } footer: {
                     Text("Macilla: saareke → oikea klikkaus → Jarvis → Kopioi API-avain. Avain tallennetaan Keychainiin.")
                 }
+                Section {
+                    Mak8rLockup()
+                }
             }
+            .font(Mak8rBrand.sans(17))
+            .listRowBackground(Mak8rBrand.surface)
+            .scrollContentBackground(.hidden)
+            .background(Mak8rBrand.alt)
             .navigationTitle("Asetukset")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

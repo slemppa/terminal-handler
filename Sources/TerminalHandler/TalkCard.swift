@@ -1,13 +1,14 @@
+import Mak8rBrand
 import SwiftUI
 import THCore
 
 extension MacTalk.Phase {
     var color: Color {
         switch self {
-        case .idle: Color(white: 0.45)
+        case .idle: Mak8rBrand.faint
         case .listening: Dot.blue.color
         case .thinking: Dot.green.color
-        case .speaking: Color(red: 0.38, green: 0.78, blue: 1.0)
+        case .speaking: Mak8rBrand.tint
         case .failed: Dot.orange.color
         }
     }
@@ -36,9 +37,9 @@ struct TalkPillBadge: View {
     let talk: MacTalk
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: talk.phase.icon).font(.system(size: 11, weight: .semibold))
-            Text(talk.phase.label).font(.system(size: 11, weight: .semibold))
+        HStack(spacing: Mak8rBrand.Space.s1) {
+            Image(systemName: talk.phase.icon).font(Mak8rBrand.sans(11, weight: .semibold))
+            Text(talk.phase.label).font(Mak8rBrand.sans(11, weight: .semibold))
         }
         .foregroundStyle(talk.phase.color)
         .contentTransition(.opacity)
@@ -52,16 +53,16 @@ struct TalkCard: View {
     let collapse: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
+            HStack(spacing: Mak8rBrand.Space.s2) {
                 Image(systemName: talk.phase.icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Mak8rBrand.sans(12, weight: .semibold))
                     .foregroundStyle(talk.phase.color)
                     .frame(width: 18)
-                Text("Juttele").font(.system(size: 13, weight: .semibold))
+                Text("Juttele").font(Mak8rBrand.sans(13, weight: .semibold))
                 Text(talk.phase.label)
-                    .font(.system(size: 11))
-                    .foregroundStyle(talk.phase == .idle ? .secondary : talk.phase.color)
+                    .font(Mak8rBrand.sans(11))
+                    .foregroundStyle(talk.phase == .idle ? Mak8rBrand.muted : talk.phase.color)
                 Spacer(minLength: 6)
                 if talk.isRunning {
                     Button(action: collapse) { Image(systemName: "minus") }
@@ -72,7 +73,7 @@ struct TalkCard: View {
             }
             if !talk.lines.isEmpty || !talk.heard.isEmpty {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
                         ForEach(talk.lines.suffix(8)) { line in
                             text(line.text, mine: line.mine)
                         }
@@ -85,15 +86,15 @@ struct TalkCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             } else if talk.phase == .listening {
                 Text("Puhu vapaasti. Vastaan, kun pidät tauon.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .font(Mak8rBrand.sans(12))
+                    .foregroundStyle(Mak8rBrand.muted)
             }
             if case .failed(let message) = talk.phase {
                 small(message, color: Dot.orange.color)
             } else if let notice = talk.notice {
-                small(notice, color: .secondary)
+                small(notice, color: Mak8rBrand.muted)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: Mak8rBrand.Space.s2) {
                 switch talk.phase {
                 case .idle, .failed:
                     Button("Jatka") { talk.start() }.buttonStyle(IslandButtonStyle())
@@ -111,20 +112,21 @@ struct TalkCard: View {
                 HotkeyLabel(text: HotkeyDefaults.talkLabel)
             }
         }
-        .padding(12)
-        .background(Color.white.opacity(0.07), in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(Mak8rBrand.Space.s3)
+        .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.line))
     }
 
     private func text(_ text: String, mine: Bool) -> some View {
         Text(text)
-            .font(.system(size: 13))
-            .foregroundStyle(mine ? .secondary : .primary)
+            .font(Mak8rBrand.sans(13))
+            .foregroundStyle(mine ? Mak8rBrand.muted : Mak8rBrand.ink)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func small(_ text: String, color: Color) -> some View {
-        Text(text).font(.system(size: 11)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(Mak8rBrand.sans(11)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -139,7 +141,7 @@ struct TalkStartRow: View {
             Spacer()
             HotkeyLabel(text: HotkeyDefaults.talkLabel)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Mak8rBrand.Space.s2)
     }
 }
 
@@ -148,7 +150,7 @@ private struct HotkeyLabel: View {
 
     var body: some View {
         if let text {
-            Text(text).font(.system(size: 10, weight: .medium, design: .rounded)).foregroundStyle(.tertiary)
+            Text(text).font(Mak8rBrand.mono(11, weight: .medium)).foregroundStyle(Mak8rBrand.faint)
         }
     }
 }

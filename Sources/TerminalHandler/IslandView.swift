@@ -1,3 +1,4 @@
+import Mak8rBrand
 import SwiftUI
 import THCore
 
@@ -9,11 +10,11 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 extension Dot {
     var color: Color {
         switch self {
-        case .orange: Color(red: 1.0, green: 0.62, blue: 0.04)
-        case .blue: Color(red: 0.04, green: 0.52, blue: 1.0)
-        case .green: Color(red: 0.19, green: 0.82, blue: 0.35)
-        case .dimGreen: Color(red: 0.19, green: 0.82, blue: 0.35).opacity(0.45)
-        case .grey: Color.secondary
+        case .orange: Mak8rBrand.warning
+        case .blue: Mak8rBrand.tint
+        case .green: Mak8rBrand.success
+        case .dimGreen: Mak8rBrand.success.opacity(0.45)
+        case .grey: Mak8rBrand.faint
         }
     }
 }
@@ -26,7 +27,6 @@ struct DotView: View {
         Circle()
             .fill(dot.color)
             .frame(width: size, height: size)
-            .shadow(color: dot == .orange ? dot.color.opacity(0.9) : .clear, radius: 4)
     }
 }
 
@@ -98,6 +98,8 @@ struct IslandView: View {
                 }
             }
             .padding(.horizontal, flare)
+            .foregroundStyle(Mak8rBrand.ink)
+            .font(Mak8rBrand.sans(13))
             // Liquid Glass brings its own rim, highlights and Reduce Transparency fallback.
             // A dark tint gives it body over any wallpaper, like a system HUD,
             // so it can be found at a glance and the dots keep their contrast.
@@ -109,7 +111,7 @@ struct IslandView: View {
             // A new question nudges the island, so it is noticed from the corner of the eye.
             .phaseAnimator([1.0, 1.08, 1.0], trigger: state.attention) { content, scale in
                 content.scaleEffect(reduceMotion ? 1 : scale, anchor: state.docked ? .top : .center)
-            } animation: { _ in .spring(response: 0.22, dampingFraction: 0.55) }
+            } animation: { _ in Mak8rBrand.Motion.spring }
             .offset(x: state.expanded ? 0 : state.shiftX)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 state.islandFrame = frame
@@ -120,10 +122,12 @@ struct IslandView: View {
         }
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: 1.0), value: state.expanded)
-        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: state.dragging)
-        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.9), value: state.docked)
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 1.0), value: model.rows)
+        // Reduced motion: lyhyt ristihäivytys jousten tilalla (BRAND.md §5).
+        .animation(reduceMotion ? .easeInOut(duration: 0.22) : Mak8rBrand.Motion.spring, value: state.expanded)
+        .animation(reduceMotion ? nil : Mak8rBrand.Motion.spring, value: state.dragging)
+        .animation(reduceMotion ? nil : Mak8rBrand.Motion.spring, value: state.docked)
+        .animation(reduceMotion ? nil : Mak8rBrand.Motion.spring, value: model.rows)
+        .animation(reduceMotion ? .easeInOut(duration: 0.22) : Mak8rBrand.Motion.spring, value: model.pending.map(\.id))
     }
 }
 
@@ -133,35 +137,35 @@ private struct PillContent: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Mak8rBrand.Space.s2) {
             if model.rows.isEmpty {
                 DotView(dot: .grey)
             } else {
                 ForEach(model.rows) { DotView(dot: $0.dot) }
             }
             if model.jarvis.phase != .idle {
-                JarvisPillBadge(jarvis: model.jarvis).padding(.leading, 3)
+                JarvisPillBadge(jarvis: model.jarvis).padding(.leading, Mak8rBrand.Space.s1)
             }
             if model.talk.isRunning {
-                TalkPillBadge(talk: model.talk).padding(.leading, 3)
+                TalkPillBadge(talk: model.talk).padding(.leading, Mak8rBrand.Space.s1)
             }
             if model.screenShare.active {
                 Image(systemName: "iphone.radiowaves.left.and.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .padding(.leading, 3)
+                    .font(Mak8rBrand.sans(11, weight: .semibold))
+                    .foregroundStyle(Mak8rBrand.danger)
+                    .padding(.leading, Mak8rBrand.Space.s1)
                     .help("Puhelin katsoo ja ohjaa ruutua")
                     .accessibilityLabel("Ruutu jaettu puhelimeen")
             }
             if model.waitingCount > 0 {
                 Text("\(model.waitingCount) odottaa")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(Mak8rBrand.sans(11, weight: .semibold))
                     .foregroundStyle(Dot.orange.color)
-                    .padding(.leading, 3)
+                    .padding(.leading, Mak8rBrand.Space.s1)
                     .contentTransition(.numericText())
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Mak8rBrand.Space.s4)
         .frame(minWidth: 64)
     }
 }
@@ -174,7 +178,7 @@ private struct ExpandedContent: View {
     let controller: IslandController
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s3) {
             if model.talk.isRecent {
                 TalkCard(talk: model.talk) { controller.collapse() }
             }
@@ -187,12 +191,12 @@ private struct ExpandedContent: View {
             }
             if model.rows.isEmpty, !model.jarvis.isRecent, !model.talk.isRecent {
                 Text("Ei avoimia Ghostty-terminaaleja")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .font(Mak8rBrand.sans(12))
+                    .foregroundStyle(Mak8rBrand.muted)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, Mak8rBrand.Space.s2)
             } else {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
                         TerminalRowView(row: row, shortcut: index < 9 ? index + 1 : nil, keyboardMode: state.keyboardMode) {
                             controller.jump(to: row.id)
@@ -202,7 +206,7 @@ private struct ExpandedContent: View {
             }
             if !model.talk.isRecent { TalkStartRow(talk: model.talk) }
         }
-        .padding(12)
+        .padding(Mak8rBrand.Space.s3)
         .frame(width: 400)
     }
 }
@@ -216,38 +220,38 @@ private struct TerminalRowView: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            HStack(spacing: Mak8rBrand.Space.s3) {
                 DotView(dot: row.dot, size: 8)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Mak8rBrand.Space.s2) {
                         Text(row.repo)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(Mak8rBrand.sans(13, weight: .semibold))
                             .lineLimit(1)
                         if let branch = row.branch {
                             Text(branch)
-                                .font(.system(size: 11, design: .monospaced))
-                                .foregroundStyle(.secondary)
+                                .font(Mak8rBrand.mono(11))
+                                .foregroundStyle(Mak8rBrand.muted)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
                     }
                     Text(row.activity)
-                        .font(.system(size: 11))
-                        .foregroundStyle(row.dot == .orange ? Dot.orange.color : .secondary)
+                        .font(Mak8rBrand.sans(11))
+                        .foregroundStyle(row.dot == .orange ? Dot.orange.color : Mak8rBrand.muted)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: Mak8rBrand.Space.s2)
                 if let shortcut {
                     Text("⌘\(shortcut)")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(keyboardMode ? .secondary : .tertiary)
+                        .font(Mak8rBrand.mono(11, weight: .medium))
+                        .foregroundStyle(keyboardMode ? Mak8rBrand.muted : Mak8rBrand.faint)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, Mak8rBrand.Space.s2)
+            .padding(.vertical, Mak8rBrand.Space.s2)
             .contentShape(.rect)
-            .background(hovering ? Color.primary.opacity(0.08) : .clear, in: .rect(cornerRadius: 10, style: .continuous))
+            .background(hovering ? Mak8rBrand.alt : .clear, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
         }
         .buttonStyle(PressableStyle())
         .onHover { hovering = $0 }
@@ -265,16 +269,16 @@ private struct QuestionCard: View {
     var body: some View {
         let row = model.row(forTTY: request.tty)
         let isJarvis = request.tty == SessionStore.jarvisTTY
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
+            HStack(spacing: Mak8rBrand.Space.s2) {
                 DotView(dot: .orange, size: 8)
-                Text(isJarvis ? "Jarvis" : row?.repo ?? "Claude").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(isJarvis ? "Jarvis" : row?.repo ?? "Claude").font(Mak8rBrand.sans(13, weight: .semibold)).lineLimit(1)
                 if let branch = row?.branch {
-                    Text(branch).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(branch).font(Mak8rBrand.mono(11)).foregroundStyle(Mak8rBrand.muted).lineLimit(1)
                 }
                 Spacer()
                 if queued > 0 {
-                    Text("+\(queued) jonossa").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    Text("+\(queued) jonossa").font(Mak8rBrand.sans(11, weight: .medium)).foregroundStyle(Mak8rBrand.muted)
                 }
             }
             switch request.kind {
@@ -288,8 +292,9 @@ private struct QuestionCard: View {
                              open: isJarvis ? nil : { open() })
             }
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.07), in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(Mak8rBrand.Space.s3)
+        .background(Mak8rBrand.alt, in: .rect(cornerRadius: Mak8rBrand.Radius.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.md, style: .continuous).strokeBorder(Mak8rBrand.line))
     }
 
     private func open() {
@@ -307,17 +312,17 @@ private struct PermissionBody: View {
     let open: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
             Text(tool == "Bash" ? "Saako \(agent) ajaa komennon?" : "Saako \(agent) käyttää työkalua \(tool)?")
-                .font(.system(size: 13))
+                .font(Mak8rBrand.sans(13))
             Text(detail)
-                .font(.system(size: 11, design: .monospaced))
+                .font(Mak8rBrand.mono(11))
                 .lineLimit(5)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
-                .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 8, style: .continuous))
-            HStack(spacing: 6) {
+                .padding(Mak8rBrand.Space.s2)
+                .background(Mak8rBrand.bg, in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+            HStack(spacing: Mak8rBrand.Space.s2) {
                 Button("Salli") { decide(.allow) }.buttonStyle(IslandButtonStyle(prominent: true))
                 Button("Kiellä") { decide(.deny) }.buttonStyle(IslandButtonStyle())
                 Spacer()
@@ -337,27 +342,29 @@ private struct QuestionBody: View {
 
     var body: some View {
         if let question = questions[safe: index] {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Mak8rBrand.Space.s2) {
                 HStack {
                     if !question.header.isEmpty {
+                        // Label-tyyli: Geist Mono, versaali, väljä kirjainväli.
                         Text(question.header.uppercased())
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .font(Mak8rBrand.mono(11, weight: .medium))
+                            .tracking(0.66)
+                            .foregroundStyle(Mak8rBrand.muted)
                     }
                     Spacer()
                     if questions.count > 1 {
-                        Text("\(index + 1)/\(questions.count)").font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text("\(index + 1)/\(questions.count)").font(Mak8rBrand.mono(11)).foregroundStyle(Mak8rBrand.muted)
                     }
                 }
-                Text(question.question).font(.system(size: 13))
-                VStack(spacing: 4) {
+                Text(question.question).font(Mak8rBrand.sans(13))
+                VStack(spacing: Mak8rBrand.Space.s1) {
                     ForEach(question.options, id: \.self) { option in
                         OptionButton(option: option, selected: selected.contains(option.label)) {
                             choose(option.label, in: question)
                         }
                     }
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: Mak8rBrand.Space.s2) {
                     if question.multiSelect {
                         Button("Valmis") { commit(question) }
                             .buttonStyle(IslandButtonStyle(prominent: true))
@@ -369,7 +376,7 @@ private struct QuestionBody: View {
             }
         } else {
             HStack {
-                Text("Claude kysyy jotain, mitä ei voi näyttää tässä.").font(.system(size: 12))
+                Text("Claude kysyy jotain, mitä ei voi näyttää tässä.").font(Mak8rBrand.sans(12))
                 Spacer()
                 if let open { Button("Avaa ikkuna ↗", action: open).buttonStyle(IslandButtonStyle()) }
             }
@@ -406,21 +413,24 @@ private struct OptionButton: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(option.label).font(.system(size: 12, weight: .medium))
+                Text(option.label).font(Mak8rBrand.sans(12, weight: .medium))
                 if !option.description.isEmpty {
-                    Text(option.description).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(option.description).font(Mak8rBrand.sans(11)).foregroundStyle(Mak8rBrand.muted).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, Mak8rBrand.Space.s3)
+            .padding(.vertical, Mak8rBrand.Space.s2)
             .contentShape(.rect)
             .background(
-                selected ? Dot.blue.color.opacity(0.35) : Color.primary.opacity(hovering ? 0.14 : 0.08),
-                in: .rect(cornerRadius: 9, style: .continuous))
+                selected ? Mak8rBrand.tintSoft : hovering ? Mak8rBrand.alt : Mak8rBrand.surface,
+                in: .rect(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Mak8rBrand.Radius.sm, style: .continuous)
+                .strokeBorder(selected ? Mak8rBrand.tint : Mak8rBrand.line))
         }
         .buttonStyle(PressableStyle())
         .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -430,25 +440,17 @@ private struct OptionButton: View {
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? Mak8rBrand.Motion.pressScale : 1)
+            .animation(Mak8rBrand.Motion.spring, value: configuration.isPressed)
     }
 }
 
+/// The island's small buttons: the prominent one is ink, as every Mak8r primary button.
 struct IslandButtonStyle: ButtonStyle {
     var prominent = false
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: prominent ? .semibold : .regular))
-            .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(prominent ? Dot.blue.color : Color.primary.opacity(0.13), in: .rect(cornerRadius: 8, style: .continuous))
-            .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+        Mak8rButtonStyle(prominent ? .primary : .secondary, compact: true).makeBody(configuration: configuration)
     }
 }
 
@@ -489,6 +491,10 @@ struct IslandMenu: View {
             if model.jarvis.isBusy || model.jarvis.isSpeaking {
                 Button("Keskeytä Jarvis") { model.jarvis.cancel() }
             }
+        }
+        Divider()
+        Section(Mak8rBrand.lockup) {
+            Link(Mak8rBrand.lockupLinkTitle, destination: Mak8rBrand.lockupURL)
         }
         Divider()
         Button("Lopeta Terminal Handler") {

@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import UIKit
 
 @main
 struct JarvisApp: App {
@@ -8,9 +9,22 @@ struct JarvisApp: App {
     @State private var pending = PendingWatcher()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        Mak8rBrand.registerFonts()
+        // Navigation titles in Geist too.
+        let appearance = UINavigationBar.appearance()
+        if let font = UIFont(name: "Geist-SemiBold", size: 17) {
+            appearance.titleTextAttributes = [.font: font]
+        }
+        if let font = UIFont(name: "Geist-SemiBold", size: 34) {
+            appearance.largeTitleTextAttributes = [.font: font]
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView(session: session)
+                .tint(Mak8rBrand.tint)
                 .environment(pending)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {

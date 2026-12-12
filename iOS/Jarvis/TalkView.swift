@@ -10,27 +10,27 @@ struct TalkView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: Mak8rBrand.Space.s4) {
                 conversation
                 if let notice = talk.notice {
                     Text(notice)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(Mak8rBrand.sans(13))
+                        .foregroundStyle(Mak8rBrand.muted)
                         .multilineTextAlignment(.center)
                 }
                 if case .failed(let message) = talk.phase {
-                    Text(message).font(.subheadline).foregroundStyle(.red).multilineTextAlignment(.center)
+                    Text(message).font(Mak8rBrand.sans(15)).foregroundStyle(Mak8rBrand.danger).multilineTextAlignment(.center)
                 }
                 Text(talk.phase.label)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Mak8rBrand.sans(15, weight: .semibold))
                     .foregroundStyle(talk.phase.color)
                 button
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
+            .padding(.horizontal, Mak8rBrand.Space.s5)
+            .padding(.bottom, Mak8rBrand.Space.s5)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.ignoresSafeArea())
+            .background(Mak8rBrand.bg.ignoresSafeArea())
             .navigationTitle("Juttele")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -73,20 +73,20 @@ struct TalkView: View {
     private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Mak8rBrand.Space.s4) {
                     ForEach(talk.lines) { line in
                         Text(line.text)
-                            .font(.system(size: 18, weight: line.mine ? .regular : .medium))
-                            .foregroundStyle(line.mine ? .white.opacity(0.55) : .white)
+                            .font(Mak8rBrand.sans(17, weight: line.mine ? .regular : .medium))
+                            .foregroundStyle(line.mine ? Mak8rBrand.muted : Mak8rBrand.ink)
                             .textSelection(.enabled)
                     }
                     if !talk.heard.isEmpty {
-                        Text(talk.heard).font(.system(size: 18)).foregroundStyle(.orange.opacity(0.9))
+                        Text(talk.heard).font(Mak8rBrand.sans(17)).foregroundStyle(Mak8rBrand.warning)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 12)
+                .padding(.top, Mak8rBrand.Space.s3)
             }
             .onChange(of: talk.lines) { withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: talk.heard) { proxy.scrollTo("end", anchor: .bottom) }
@@ -96,11 +96,11 @@ struct TalkView: View {
     private var button: some View {
         Button { talk.mainButton() } label: {
             Image(systemName: talk.phase.icon)
-                .font(.system(size: 42, weight: .semibold))
-                .foregroundStyle(.black)
+                .font(Mak8rBrand.sans(42, weight: .semibold))
+                .foregroundStyle(Mak8rBrand.onInk)
                 .symbolEffect(.variableColor.iterative, isActive: talk.phase == .listening || talk.phase == .speaking)
                 .frame(width: 120, height: 120)
-                .background(Circle().fill(talk.phase.color.gradient))
+                .background(Circle().fill(talk.phase.buttonColor))
         }
         .buttonStyle(PressStyle())
         .sensoryFeedback(.impact, trigger: talk.phase)
@@ -121,11 +121,19 @@ extension TalkSession.Phase {
 
     var color: Color {
         switch self {
-        case .idle: .cyan
-        case .listening: .orange
-        case .thinking: .green
-        case .speaking: .blue
-        case .failed: .red
+        case .idle: Mak8rBrand.muted
+        case .listening: Mak8rBrand.warning
+        case .thinking: Mak8rBrand.success
+        case .speaking: Mak8rBrand.tint
+        case .failed: Mak8rBrand.danger
+        }
+    }
+
+    /// Ink when it waits for you, a state colour while the conversation runs.
+    var buttonColor: Color {
+        switch self {
+        case .idle, .failed: Mak8rBrand.ink
+        default: color
         }
     }
 

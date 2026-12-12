@@ -1,4 +1,5 @@
 import AppKit
+import Mak8rBrand
 import THCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -10,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let talk = TalkController(reader: "Puhelin")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Mak8rBrand.registerFonts()
         let island = IslandController(model: model)
         self.island = island
         model.onQuestionArrived = { island.questionArrived() }

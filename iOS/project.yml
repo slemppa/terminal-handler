@@ -25,6 +25,13 @@ targets:
         group: Shared
       - path: ../Sources/TerminalHandler/Voice/Speaker.swift
         group: Shared
+      # Mak8r brand: tokens and theme shared with the Mac app, Geist fonts.
+      - path: ../Sources/Mak8rBrand
+        group: Brand
+      - path: ../Resources/Fonts
+        group: Brand/Fonts
+        includes: ["*.ttf"]
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ${JARVIS_BUNDLE_ID}
@@ -41,5 +48,4 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # An iPad turns freely: its windows resize anyway.
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
