@@ -81,8 +81,11 @@ final class IslandController {
     private let panel = IslandPanel()
     private var mouseTimer: Timer?
     private var insideSince: Date?
+    private var talkWasRunning = false
     private var outsideSince: Date?
     private var autoCollapseAt: Date?
+    /// A conversation holds the island open until it ends or is tucked away.
+    private var heldByTalk = false
     /// Centre of the pill in screen coordinates.
     private var anchor: CGPoint
     private var dragStart: (mouse: CGPoint, anchor: CGPoint)?
@@ -122,6 +125,12 @@ final class IslandController {
             self?.handleMouse(event) ?? event
         }
         model.jarvis.onPhaseChange = { [weak self] phase in self?.jarvisPhaseChanged(phase) }
+        model.talk.onPhaseChange = { [weak self] phase in self?.talkPhaseChanged(phase) }
+        model.jarvis.isMuted = { [weak model] in model?.talk.isRunning ?? false }
+        let talkKey = HotkeyDefaults.talk
+        HotkeyCenter.shared.register(id: 3, keyCode: talkKey.keyCode, modifiers: talkKey.modifiers) { [weak self] in
+            self?.model.talk.advance()
+        }
         let toggle = HotkeyDefaults.toggle
         HotkeyCenter.shared.register(id: 1, keyCode: toggle.keyCode, modifiers: toggle.modifiers) { [weak self] in
             self?.toggleFromKeyboard()
@@ -348,7 +357,7 @@ final class IslandController {
         } else {
             insideSince = nil
             if outsideSince == nil { outsideSince = now }
-            guard state.expanded, !state.keyboardMode else { return }
+            guard state.expanded, !state.keyboardMode, !heldByTalk else { return }
             if let deadline = autoCollapseAt {
                 if now >= deadline { setExpanded(false) }
             } else if let since = outsideSince, now.timeIntervalSince(since) >= 0.3 {
@@ -372,6 +381,8 @@ final class IslandController {
     /// Jarvis heard a command: open and stay open while it works and speaks,
     /// then close a moment after it falls silent.
     private func jarvisPhaseChanged(_ phase: JarvisController.Phase) {
+        // A command dictated on this Mac was not meant for the conversation.
+        if phase == .received, model.jarvis.isLocalCommand { model.talk.pause() }
         switch phase {
         case .received, .thinking, .speaking:
             if !state.expanded, !state.dragging, !flying { setExpanded(true) }
@@ -382,12 +393,32 @@ final class IslandController {
         updateEscape()
     }
 
+    /// A conversation opens the island when it starts and lets go when it ends.
+    /// Tucked away in between, it stays in the pill.
+    private func talkPhaseChanged(_ phase: MacTalk.Phase) {
+        if model.talk.isRunning {
+            if !talkWasRunning {
+                model.jarvis.stopSpeaking()
+                if !state.dragging { setExpanded(true) }
+                heldByTalk = state.expanded
+            }
+        } else if heldByTalk {
+            heldByTalk = false
+            autoCollapseAt = Date.now.addingTimeInterval(8)
+        } else if case .failed = phase, !state.dragging {
+            setExpanded(true)
+            autoCollapseAt = Date.now.addingTimeInterval(8)
+        }
+        talkWasRunning = model.talk.isRunning
+        updateEscape()
+    }
+
     /// Esc is a global hotkey only while it means something: closing the
     /// keyboard-opened list, or silencing Jarvis. Not while Jarvis only
     /// thinks, so Esc is not taken from other apps for a whole turn.
     private func updateEscape() {
         let center = HotkeyCenter.shared
-        if state.keyboardMode || model.jarvis.isSpeaking {
+        if state.keyboardMode || model.jarvis.isSpeaking || model.talk.phase == .speaking {
             center.register(id: 2, keyCode: UInt32(kVK_Escape), modifiers: 0) { [weak self] in self?.escapePressed() }
         } else {
             center.unregister(id: 2)
@@ -396,7 +427,9 @@ final class IslandController {
 
     private func escapePressed() {
         let jarvis = model.jarvis
-        if jarvis.isSpeaking {
+        if model.talk.phase == .speaking {
+            model.talk.pause()
+        } else if jarvis.isSpeaking {
             jarvis.stopSpeaking()
         } else {
             collapse()
@@ -418,6 +451,7 @@ final class IslandController {
         state.expanded = expanded
         if !expanded {
             autoCollapseAt = nil
+            heldByTalk = false
             setKeyboardMode(false)
         }
     }

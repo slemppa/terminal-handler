@@ -70,6 +70,10 @@ final class JarvisController {
     /// The phone's job while its command runs: Jarvis's questions go to the phone.
     var currentRemoteJob: String? { turn != nil ? currentJob : nil }
     var isSpeaking: Bool { phase == .speaking }
+    /// The current command was given on this Mac, not on the phone.
+    var isLocalCommand: Bool { currentJob == nil }
+    /// True while a conversation has the floor: answers are only shown.
+    @ObservationIgnored var isMuted: () -> Bool = { false }
     /// Worth showing in the island: active, or finished within the last few minutes.
     var isRecent: Bool {
         if phase != .idle { return true }
@@ -229,7 +233,7 @@ final class JarvisController {
 
     private func speak(_ text: String, thenIdle: Bool = true) {
         let spoken = SpeechText.clean(text)
-        guard !spoken.isEmpty else {
+        guard !spoken.isEmpty, !isMuted() else {
             if thenIdle { set(.idle) }
             return
         }
@@ -398,7 +402,7 @@ nonisolated final class ClaudeTurn: @unchecked Sendable {
         }
     }
 
-    private static func environment() -> [String: String] {
+    static func environment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
         for key in ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"] { env[key] = nil }
         let home = NSHomeDirectory()

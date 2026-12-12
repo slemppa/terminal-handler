@@ -3,8 +3,10 @@ import UIKit
 
 /// The Mac's screen on the phone: tap to click, pinch to zoom, type with
 /// the phone's own keyboard. Frames come from `/jarvis/screen/frame` one
-/// after another; input goes to `/jarvis/screen/input` in order.
+/// after another; input goes to `/jarvis/screen/input` in order. Jarvis
+/// also takes spoken commands here, so you can watch it carry them out.
 struct ScreenView: View {
+    let session: Session
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var stream = ScreenStream()
@@ -26,6 +28,7 @@ struct ScreenView: View {
                 .opacity(0.01)
                 .accessibilityHidden(true)
         }
+        .overlay(alignment: .bottom) { VoiceCard(session: session).padding(10) }
         .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .safeAreaInset(edge: .bottom, spacing: 0) { controls }
         .statusBarHidden()
@@ -105,6 +108,7 @@ struct ScreenView: View {
                         .accessibilityLabel("Vedä")
                 }
                 .pickerStyle(.segmented)
+                voiceButton
                 Button { keyboard.toggle() } label: {
                     Image(systemName: keyboard ? "keyboard.chevron.compact.down" : "keyboard")
                         .font(.system(size: 18, weight: .semibold))
@@ -124,6 +128,23 @@ struct ScreenView: View {
         .padding(.top, 8)
         .padding(.bottom, 6)
         .background(Color.black.opacity(0.85))
+    }
+
+    /// Speak to Jarvis: start, send now, or silence the answer.
+    private var voiceButton: some View {
+        Button {
+            keyboard = false
+            session.mainButton()
+        } label: {
+            Image(systemName: session.phase.icon)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 52, height: 32)
+                .background(RoundedRectangle(cornerRadius: 8).fill(session.isBusy ? session.phase.color : Color.white.opacity(0.14)))
+                .foregroundStyle(session.isBusy ? .black : .white)
+        }
+        .disabled(!session.phase.tappable)
+        .sensoryFeedback(.impact, trigger: session.isBusy)
+        .accessibilityLabel(session.isBusy ? session.phase.label : "Puhu Jarvisille")
     }
 
     @ViewBuilder private var placeholder: some View {
@@ -165,6 +186,87 @@ struct ScreenView: View {
         case "option": "⌥"
         default: "⌃"
         }
+    }
+}
+
+/// What was said to Jarvis and what it is doing, over the Mac's screen.
+/// Goes away by itself soon after the answer.
+private struct VoiceCard: View {
+    let session: Session
+    @State private var visible = false
+
+    var body: some View {
+        Group {
+            if visible { card.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.spring(duration: 0.3), value: visible)
+        .onAppear { visible = session.isBusy }
+        .task(id: session.phase) {
+            if session.phase == .idle {
+                guard visible else { return }
+                try? await Task.sleep(for: .seconds(session.reply.isEmpty ? 0 : 6))
+                if !Task.isCancelled { visible = false }
+            } else {
+                visible = true
+            }
+        }
+    }
+
+    private func questionText(_ question: String) -> some View {
+        Text(question).font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(session.phase == .idle ? "Valmis" : session.phase.label)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(session.phase.color)
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    if session.isBusy { session.cancel() }
+                    visible = false
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold))
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(session.isBusy ? "Lopeta" : "Piilota")
+            }
+            if !session.heard.isEmpty {
+                Text("”\(session.heard)”").font(.system(size: 15, weight: .medium)).lineLimit(2)
+            }
+            if case .prompt(let question, let options) = session.phase {
+                // Never cut off: a permission must show the whole command.
+                ViewThatFits(in: .vertical) {
+                    questionText(question)
+                    ScrollView { questionText(question) }.scrollIndicatorsFlash(onAppear: true)
+                }
+                .frame(maxHeight: 130)
+                .fixedSize(horizontal: false, vertical: question.count < 120)
+                HStack(spacing: 8) {
+                    ForEach(options, id: \.self) { option in
+                        Button { session.choose(option) } label: {
+                            Text(option).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 32)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(option == "Kiellä" ? .red : option == "Salli" ? .green : .orange)
+                    }
+                }
+            } else if case .failed(let message) = session.phase {
+                Text(message).font(.system(size: 14)).foregroundStyle(.red).lineLimit(3)
+            } else if !session.reply.isEmpty {
+                Text(session.reply).font(.system(size: 14)).foregroundStyle(.white.opacity(0.85)).lineLimit(4)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 520)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.black.opacity(0.82)))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.white.opacity(0.14)))
     }
 }
 

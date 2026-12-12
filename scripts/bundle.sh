@@ -30,6 +30,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>LSUIElement</key><true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>Terminal Handler lukee Ghosttyn terminaalit ja siirtää sinut oikeaan välilehteen. Jarvis-tila ohjaa appeja puhekomennoillasi.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Juttele-tila kuuntelee, mitä sanot Claudelle.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Puheesi muutetaan tekstiksi, jotta Claude voi vastata siihen.</string>
 </dict>
 </plist>
 PLIST
@@ -47,6 +51,7 @@ codesign --force --options runtime --sign "$IDENTITY" \
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
     <key>com.apple.security.automation.apple-events</key><true/>
+    <key>com.apple.security.device.audio-input</key><true/>
 </dict></plist>
 ENT
 echo "Signed with: $IDENTITY"

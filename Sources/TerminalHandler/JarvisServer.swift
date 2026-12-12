@@ -24,6 +24,8 @@ nonisolated final class JarvisServer: Sendable {
     private let jobs: RemoteJobs
     private let onRemoteCommand: @Sendable @MainActor (String, String) -> Void
     private let onRemoteAnswer: @Sendable @MainActor (String, String) -> Void
+    private let onTalk: @Sendable @MainActor (TalkRequest, TalkOutput) -> Void
+    private let onTalkDisconnected: @Sendable @MainActor (TalkOutput) -> Void
     private let board: PendingBoard
     private let onPendingAnswer: @Sendable @MainActor (UUID, Answer) -> Void
     private let onPendingStale: @Sendable @MainActor (UUID) -> Void
@@ -31,6 +33,8 @@ nonisolated final class JarvisServer: Sendable {
 
     /// `onRemoteCommand(text, jobID)` queues a phone command;
     /// `onRemoteAnswer(promptID, choice)` answers what Jarvis asked.
+    /// `onTalk(request, output)` answers one turn of the conversation into
+    /// `output`; `onTalkDisconnected` tells that the phone hung up meanwhile.
     /// `onScreenFrame` runs on every frame the phone fetches.
     /// `board` lists every question the island holds, and
     /// `onPendingAnswer(id, answer)` answers one of them from the phone, and
@@ -45,6 +49,8 @@ nonisolated final class JarvisServer: Sendable {
          onTranscript: @escaping @Sendable @MainActor (String) -> Void,
          onRemoteCommand: @escaping @Sendable @MainActor (String, String) -> Void,
          onRemoteAnswer: @escaping @Sendable @MainActor (String, String) -> Void,
+         onTalk: @escaping @Sendable @MainActor (TalkRequest, TalkOutput) -> Void,
+         onTalkDisconnected: @escaping @Sendable @MainActor (TalkOutput) -> Void,
          board: PendingBoard,
          onPendingAnswer: @escaping @Sendable @MainActor (UUID, Answer) -> Void,
          onPendingStale: @escaping @Sendable @MainActor (UUID) -> Void) {
@@ -58,6 +64,8 @@ nonisolated final class JarvisServer: Sendable {
         self.onTranscript = onTranscript
         self.onRemoteCommand = onRemoteCommand
         self.onRemoteAnswer = onRemoteAnswer
+        self.onTalk = onTalk
+        self.onTalkDisconnected = onTalkDisconnected
         self.board = board
         self.onPendingAnswer = onPendingAnswer
         self.onPendingStale = onPendingStale
@@ -142,6 +150,8 @@ nonisolated final class JarvisServer: Sendable {
         switch route {
         case .remoteCommand, .remoteStatus, .remoteAnswer:
             respondRemote(to: request, route: route, fd: fd)
+        case .talk:
+            respondTalk(to: request, fd: fd)
         case .pendingList:
             let snapshot = board.wait(after: PendingAPI.after(request.body), timeout: RemoteAPI.waitSeconds)
             send(fd, HTTPResponse.full(status: 200, body: PendingAPI.body(snapshot)))
@@ -228,6 +238,41 @@ nonisolated final class JarvisServer: Sendable {
         default:
             send(fd, HTTPResponse.error(status: 404, message: "Not found"))
         }
+    }
+
+    /// Streams the answer as it is made. A failed write means the phone hung
+    /// up; the heartbeat finds that out even while Claude is still thinking.
+    private func respondTalk(to request: HTTPRequest, fd: Int32) {
+        guard let turn = TalkRequest.parse(request.body) else {
+            send(fd, HTTPResponse.error(status: 400, message: "Expected {\"text\": \"…\"}"))
+            return
+        }
+        // Not the text: thinking aloud is kept in Jarvis's own log only.
+        requestLog.write("\(request.method) \(request.path)  [talk: \(turn.text.count) merkkiä]\n")
+        let output = TalkOutput()
+        let onTalk = onTalk
+        let onTalkDisconnected = onTalkDisconnected
+        var connected = UnixSocket.writeAll(fd: fd, data: HTTPResponse.head(status: 200, headers: [
+            ("Content-Type", "text/event-stream; charset=utf-8"),
+            ("Cache-Control", "no-cache"),
+            ("Connection", "close"),
+        ]))
+        guard connected else { return }
+        Task { @MainActor in onTalk(turn, output) }
+        stream: while connected {
+            switch output.next(timeout: 1) {
+            case .event(let event):
+                connected = UnixSocket.writeAll(fd: fd, data: event.encoded())
+                if event.isFinal { break stream }
+            case .timeout:
+                connected = UnixSocket.writeAll(fd: fd, data: TalkEvent.heartbeat)
+            case .closed:
+                break stream
+            }
+        }
+        output.close()
+        if !connected { Task { @MainActor in onTalkDisconnected(output) } }
+        shutdown(fd, SHUT_WR)
     }
 
     /// Checked against the published list here, so the phone hears at once

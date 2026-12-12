@@ -20,6 +20,17 @@ struct ContentView: View {
                 } else {
                     MicButton(phase: session.phase) { session.mainButton() }
                 }
+                if !session.isBusy, !typing {
+                    Button { session.startTalk() } label: {
+                        Label("Juttele", systemImage: "bubble.left.and.bubble.right.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .padding(.horizontal, 8)
+                            .frame(minHeight: 32)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(.cyan)
+                }
                 if session.isBusy {
                     Button("Lopeta", role: .cancel) { session.cancel() }
                         .foregroundStyle(.secondary)
@@ -46,7 +57,8 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
-            .fullScreenCover(isPresented: $session.showScreen) { ScreenView().environment(pending) }
+            .fullScreenCover(isPresented: $session.showScreen) { ScreenView(session: session).environment(pending) }
+            .fullScreenCover(isPresented: $session.showTalk) { TalkView() }
             .onAppear { if Settings.client == nil { showSettings = true } }
         }
     }

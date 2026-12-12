@@ -22,14 +22,22 @@ struct JarvisApp: App {
                 }
                 .onAppear { pending.start() }
                 .onReceive(NotificationCenter.default.publisher(for: .jarvisListen)) { _ in startIfAsked() }
-                .onReceive(NotificationCenter.default.publisher(for: .jarvisScreen)) { _ in session.showScreen = true }
+                .onReceive(NotificationCenter.default.publisher(for: .jarvisScreen)) { _ in
+                    session.showTalk = false
+                    session.showScreen = true
+                }
         }
     }
 
     /// Siri ("Hei Siri, Jarvis") opens the app and asks it to listen.
     private func startIfAsked() {
+        if ListenRequest.takeTalk() {
+            session.startTalk()
+            return
+        }
         guard ListenRequest.take() else { return }
-        session.showScreen = false  // the app opens on the screen; listening needs the mic view
+        session.showTalk = false
+        // The screen may stay open: it shows what Jarvis hears and does.
         session.start()
     }
 }
@@ -41,6 +49,15 @@ extension Notification.Name {
 
 enum ListenRequest {
     private static var pending = false
+    private static var talk = false
+    @MainActor static func postTalk() {
+        talk = true
+        NotificationCenter.default.post(name: .jarvisListen, object: nil)
+    }
+    @MainActor static func takeTalk() -> Bool {
+        defer { talk = false }
+        return talk
+    }
     @MainActor static func post() {
         pending = true
         NotificationCenter.default.post(name: .jarvisListen, object: nil)
@@ -63,6 +80,18 @@ struct ListenIntent: AppIntent {
     }
 }
 
+struct TalkIntent: AppIntent {
+    static let title: LocalizedStringResource = "Juttele Clauden kanssa"
+    static let description = IntentDescription("Avaa Jarvisin keskustelemaan: ajattele ääneen, ja Claude vastaa.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        ListenRequest.postTalk()
+        return .result()
+    }
+}
+
 struct ScreenIntent: AppIntent {
     static let title: LocalizedStringResource = "Näytä Macin ruutu"
     static let description = IntentDescription("Avaa Macin näytön Jarvisiin, ja voit ohjata sitä puhelimella.")
@@ -81,6 +110,10 @@ struct JarvisShortcuts: AppShortcutsProvider {
                     phrases: ["\(.applicationName)", "Puhu \(.applicationName)lle", "Kysy \(.applicationName)lta"],
                     shortTitle: "Puhu Jarvisille",
                     systemImageName: "waveform")
+        AppShortcut(intent: TalkIntent(),
+                    phrases: ["\(.applicationName), jutellaan", "Jutellaan \(.applicationName)", "\(.applicationName), pallotellaan"],
+                    shortTitle: "Juttele",
+                    systemImageName: "bubble.left.and.bubble.right")
         AppShortcut(intent: ScreenIntent(),
                     phrases: ["\(.applicationName), näytä ruutu", "\(.applicationName), näytä Macin ruutu"],
                     shortTitle: "Macin ruutu",

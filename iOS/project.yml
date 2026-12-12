@@ -14,7 +14,17 @@ targets:
   Jarvis:
     type: application
     platform: iOS
-    sources: [Jarvis]
+    sources:
+      - Jarvis
+      # Shared with the Mac.
+      - path: ../Sources/THCore/Jarvis/TranscriptAssembler.swift
+        group: Shared
+      - path: ../Sources/THCore/Jarvis/TalkGoodbye.swift
+        group: Shared
+      - path: ../Sources/TerminalHandler/Voice/Listener.swift
+        group: Shared
+      - path: ../Sources/TerminalHandler/Voice/Speaker.swift
+        group: Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ${JARVIS_BUNDLE_ID}

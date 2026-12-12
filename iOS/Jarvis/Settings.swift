@@ -13,6 +13,20 @@ enum Settings {
         set { Keychain.write("apiKey", newValue.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
+    // The conversation (TalkView).
+    static let talkPhoneVoiceKey = "talkPhoneVoice"
+    static let talkPauseKey = "talkPause"
+    static let defaultTalkPause: TimeInterval = 2.5
+
+    /// Claude speaks with the phone's own voice; nothing goes to ElevenLabs.
+    static var talkPhoneVoice: Bool { UserDefaults.standard.bool(forKey: talkPhoneVoiceKey) }
+
+    /// The silence that ends a turn: longer than for a command, to leave room to think.
+    static var talkPause: TimeInterval {
+        let value = UserDefaults.standard.double(forKey: talkPauseKey)
+        return value > 0 ? value : defaultTalkPause
+    }
+
     static var client: RemoteClient? {
         guard let url = URL(string: address), url.scheme != nil, !apiKey.isEmpty else { return nil }
         return RemoteClient(baseURL: url, apiKey: apiKey)

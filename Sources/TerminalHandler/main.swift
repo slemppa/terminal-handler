@@ -6,6 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var island: IslandController?
     private var server: HookServer?
     private var jarvisServer: JarvisServer?
+    /// The phone's conversation; the Mac's own is `model.talk`.
+    private let talk = TalkController(reader: "Puhelin")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let island = IslandController(model: model)
@@ -20,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.server = server
 
         let jarvis = model.jarvis
+        let talk = talk
         let jarvisServer = JarvisServer(
             port: JarvisSettings.port,
             apiKey: { JarvisSettings.requiredKey },
@@ -31,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onTranscript: { transcript in jarvis.submit(transcript) },
             onRemoteCommand: { text, job in jarvis.submit(text, job: job) },
             onRemoteAnswer: { promptID, choice in model.remoteAnswer(promptID: promptID, choice: choice) },
+            onTalk: { request, output in talk.submit(request, output: output) },
+            onTalkDisconnected: { output in talk.disconnected(output) },
             board: model.phoneBoard,
             onPendingAnswer: { id, answer in model.phoneAnswer(id, with: answer) },
             onPendingStale: { id in model.expireMovedRepos(force: [id]) })
@@ -45,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         model.releaseEverything()
         model.jarvis.cancel()
+        talk.stop()
+        model.talk.shutdown()
         server?.stop()
     }
 }

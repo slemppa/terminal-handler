@@ -19,6 +19,8 @@ final class AppModel {
     private(set) var rows: [TerminalRow] = []
     /// The voice assistant run from FluidVoice's Command Mode.
     let jarvis = JarvisController()
+    /// The spoken conversation on this Mac ("Juttele").
+    let talk = MacTalk()
     /// Whether the phone is looking at the screen right now.
     let screenShare = ScreenShareMonitor()
     /// Every held question, for the phone's "Odottaa sinua" list.

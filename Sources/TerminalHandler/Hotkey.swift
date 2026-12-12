@@ -55,6 +55,20 @@ enum HotkeyDefaults {
         return (UInt32(code), UInt32(mods))
     }
 
+    /// ⌃⌥J unless overridden with `talkHotkeyKeyCode` (and `talkHotkeyModifiers`).
+    static var talk: (keyCode: UInt32, modifiers: UInt32) {
+        let defaults = UserDefaults.standard
+        let code = defaults.object(forKey: "talkHotkeyKeyCode") as? Int ?? kVK_ANSI_J
+        let mods = defaults.object(forKey: "talkHotkeyModifiers") as? Int ?? (controlKey | optionKey)
+        return (UInt32(code), UInt32(mods))
+    }
+
+    /// Shown next to the button; nil for a key of Sami's own choosing.
+    static var talkLabel: String? {
+        let talk = talk
+        return talk.keyCode == UInt32(kVK_ANSI_J) && talk.modifiers == UInt32(controlKey | optionKey) ? "⌃⌥J" : nil
+    }
+
     static let digitKeyCodes: [Int] = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                                        kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
 }

@@ -68,6 +68,31 @@ Jokainen pyyntö odottaa korkeintaan 25 s. 40 kierrosta riittää siis noin 16 m
 
 Nimeä pikakomento "Jarvis". Sen jälkeen "Hei Siri, Jarvis" käynnistää sen. Kun pikakomento ajetaan Sirin kautta, Siri lukee myös Salli/Kiellä-vaihtoehdot ja voit vastata äänellä.
 
+## Juttele: ääneen ideointi
+
+Jarvis-sovelluksen **Juttele**-napista (tai "Hei Siri, Jarvis, jutellaan") alkaa jatkuva keskustelu Clauden kanssa. Puhu, pidä tauko, niin Claude vastaa ääneen ja alkaa kuunnella uudelleen. Nappia ei tarvitse painaa välissä.
+
+- Iso nappi: lähetä heti, keskeytä Claude tai jatka tauon jälkeen.
+- "Lopeta juttelu" tai minuutin hiljaisuus sulkee mikrofonin. Sama keskustelu jatkuu napista.
+- Valikossa (⋯) ovat ääni, miettimistauon pituus ja **Aloita alusta**.
+- Näyttö pysyy päällä. Kun siirryt toiseen sovellukseen tai lukitset puhelimen, keskustelu menee tauolle.
+- Claude vain ideoi: se ei tee Macilla mitään. Keskustelu tallentuu tiedostoon `~/Jarvis/loki/<päivä>.md`.
+
+**Ääni.** Luonnollinen ääni tulee ElevenLabsista. Kopioi API-avain (ElevenLabs → Developers → API Keys) ja valitse Macilla saareke → oikea klikkaus → Jarvis → **Juttelun ääni (ElevenLabs)** → **Liitä API-avain leikepöydältä**. Mac kokeilee avainta ääneen ja tallentaa sen avainnippuun. Samasta valikosta vaihdetaan ääni. Ilman avainta, tai jos ElevenLabs ei vastaa, iPhone lukee vastauksen omalla äänellään.
+
+Clauden vastausten teksti menee ElevenLabsiin. Kun juttelet asiakkaiden asioista, valitse ääneksi **iPhonen oma ääni**.
+
+### Juttele Macilla
+
+Sama keskustelu toimii Macin saarekkeessa: paina **⌃⌥J** tai saarekkeen **Juttele**-nappia. Ensimmäisellä kerralla macOS kysyy luvan mikrofoniin ja puheentunnistukseen.
+
+- ⌃⌥J aloittaa, lähettää heti ja keskeyttää Clauden. Jos et ole vielä sanonut mitään, se sulkee mikrofonin.
+- Esc lopettaa keskustelun, kun Claude puhuu. Muulloin Esc kuuluu muille sovelluksille.
+- Viivanappi pienentää saarekkeen. Keskustelu jatkuu, ja pilleri näyttää, milloin mikrofoni on auki.
+- Macin ja puhelimen keskustelut ovat erillisiä, mutta tallentuvat samaan lokiin.
+- FluidVoicella saneltu Jarvis-komento pysäyttää juttelun. Puhelimesta annettu komento ei pysäytä sitä.
+- Saman ElevenLabs-valikon **Macilla Macin oma ääni** pitää vastaukset poissa ElevenLabsista.
+
 ## Kaikkien sessioiden kysymykset puhelimessa
 
 Jarvis-sovelluksen yläreunassa on lista **Odottaa sinua**. Siinä näkyy jokainen kysymys, jota saareke pitää auki: Jarviksen omat ja kaikkien Ghosttyn Claude-sessioiden lupakysymykset ja monivalinnat. Vastaa suoraan kortista (**Salli**, **Kiellä** tai vaihtoehto), tai saarekkeessa, kumpi tahansa ensin. Ruutunäkymässä odottavat kysymykset näkyvät oranssina merkkinä yläpalkissa.
@@ -113,6 +138,8 @@ Puhelimessa:
 | ⌘ ⇧ ⌥ ⌃ | Pidetään pohjassa seuraavan näppäimen tai kirjaimen ajan (⌘ ja sitten C = ⌘C) |
 | ⌘-valikko | Valmiit pikanäppäimet: Spotlight, appien vaihto, kopioi, liitä… |
 
+**Puhu ruutunäkymässä.** Alapalkin mikrofonista annat Jarvisille komennon ja näet samalla, mitä Macilla tapahtuu. Ruudun päällä oleva kortti näyttää, mitä Jarvis kuuli ja tekee, ja siinä ovat myös Salli ja Kiellä. Kortin rasti lopettaa kuuntelun tai puheen; jo lähetetty komento jatkuu Macilla. "Hei Siri, Jarvis" toimii myös ruudun ollessa auki.
+
 Käännä puhelin vaakaan, niin ruutu on isompi. Vain ensisijainen näyttö näkyy.
 
 ## Rajapinta
@@ -124,6 +151,7 @@ Kaikki kutsut ovat POST-pyyntöjä, JSON-runkoisia ja vaativat `Authorization: B
 | `/jarvis/command` | `{"text": "…"}` |
 | `/jarvis/status` | `{"id": "job-…"}` |
 | `/jarvis/answer` | `{"id": "job-…", "prompt_id": "…", "choice": "Salli"}` |
+| `/jarvis/talk` | `{"text": "…", "talk": "<uuid>", "cut": "…", "voice": "phone"}`, vain `text` on pakollinen. Vastaus on SSE-virta: `started` (`talk`-tunnus seuraavaan vuoroon), `sentence` (`text` ja `audio`, base64-mp3), `notice`, `done` tai `failed`. Yhteyden katkaisu keskeyttää Clauden. `cut` on lause, johon edellinen vastaus keskeytettiin. |
 | `/jarvis/pending` | `{"after": 3}` (valinnainen). Odottaa enintään 25 s, että lista muuttuu versiosta 3, ja palauttaa `{"version": 4, "pending": [...]}`. Ilman `after`-kenttää vastaa heti. |
 | `/jarvis/pending/answer` | `{"id": "<uuid>", "choice": "Salli"}` tai `{"id": "<uuid>", "answers": {"<kysymys>": "<vaihtoehto>"}}` (monivalinnassa useampi vaihtoehto pilkulla eroteltuna). 404, jos kysymykseen on jo vastattu; 409, jos repo muuttui kysymyksen jälkeen; 400, jos vastaus ei sovi kysymykseen. |
 | `/jarvis/screen/frame` | `{"max_side": 1600, "quality": 0.5}`. Vastaus on JPEG, ja otsakkeet `X-Screen-Width` ja `X-Screen-Height` kertovat näytön koon pisteinä. |
@@ -147,4 +175,8 @@ Luvan antaa vain selvä kyllä: `Salli`, `kyllä`, `joo`, `allow` tai `yes`. Kai
 - `defaults write fi.slemppa.TerminalHandler jarvisRemoteApprovals -bool false` näyttää puhelimessa vain Jarviksen omat kysymykset.
 - `defaults write fi.slemppa.TerminalHandler jarvisScreenEnabled -bool true` on sama kuin valikon **Salli ruudun ohjaus puhelimesta**.
 - `defaults write fi.slemppa.TerminalHandler jarvisRemoteHosts -array oma.nimi`: muut Host-nimet, jotka sallitaan `*.ts.net`-nimien lisäksi.
+- `defaults write fi.slemppa.TerminalHandler jarvisTalkModel opus` vaihtaa juttelun mallin (oletus `sonnet`).
+- `defaults write fi.slemppa.TerminalHandler jarvisTalkPause -float 3` muuttaa Macin miettimistauon (oletus 2,5 s).
+- `defaults write fi.slemppa.TerminalHandler talkHotkeyKeyCode -int <koodi>` ja `talkHotkeyModifiers` vaihtavat Macin juttelun pikanäppäimen. Käynnistä sovellus uudelleen.
+- `defaults write fi.slemppa.TerminalHandler jarvisVoiceID <id>` ja `jarvisVoiceModel <malli>`: mikä tahansa ElevenLabsin ääni ja malli (oletus `eleven_flash_v2_5`).
 - Pyynnöt kirjataan tiedostoon `~/Library/Application Support/TerminalHandler/jarvis-requests.log`.
